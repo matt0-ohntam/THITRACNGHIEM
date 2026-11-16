@@ -62,3 +62,12 @@ Các bảng nghiệp vụ của Người 2 phải tuân thủ đúng 7 khóa ngo
   * *(Giảng viên `GV003`, `GV004` chưa có SQL Login để kiểm thử chức năng Tạo tài khoản)*
 * **SQL Login Sinh viên (`role_SinhVien`):**
   * `SV001`, `SV002`, `SV003` (Lớp `CNTT01`), `SV004`, `SV005` (Lớp `CNTT02`), `SV006` (Lớp `ATTT01`) | Password: `123456`.
+
+---
+
+## 5. TÍCH HỢP NGHIỆP VỤ NGƯỜI 2
+
+Nghiệp vụ 5–7 nằm ở `sql/04_NghiepVu_Nguoi2.sql` (9 SP + 1 function), chỉ `CREATE OR ALTER`
+trên schema do `01_Setup` sở hữu — không tạo lại bảng, không sửa tài khoản.
+`sql/05` (bộ đề mẫu) và `sql/06` (smoke check có ROLLBACK) là tùy chọn.
+Thứ tự chạy và cảnh báo dữ liệu: xem [README.md](README.md).
