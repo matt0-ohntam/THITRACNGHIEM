@@ -49,6 +49,11 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="BLL\NghiepVuThiBLL.cs" />
+    <Compile Include="DAL\NghiepVuThiDAL.cs" />
+    <Compile Include="Forms\FrmBoDe.cs" />
+    <Compile Include="Forms\FrmDangKyThi.cs" />
+    <Compile Include="Forms\FrmThi.cs" />
     <Compile Include="BLL\BackupRestoreBLL.cs" />
     <Compile Include="BLL\BaoCaoBLL.cs" />
     <Compile Include="BLL\GiaoVienBLL.cs" />

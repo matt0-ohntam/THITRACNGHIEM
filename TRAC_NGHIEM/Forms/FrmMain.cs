@@ -33,6 +33,7 @@ namespace TRAC_NGHIEM.Forms
         private Button btnXemKetQua;
         private Button btnBangDiemMonHoc;
         private Button btnDangXuat;
+        private Button btnBoDe, btnDangKyThi, btnThi;
 
         private Panel pnlTopBar;
         private Label lblCurrentPageTitle;
@@ -138,6 +139,11 @@ namespace TRAC_NGHIEM.Forms
             topOffset += btnHeight + gap;
 
             btnBangDiemMonHoc = CreateSidebarButton("  8. Bảng điểm môn học", topOffset);
+            topOffset += btnHeight + gap;
+            btnBoDe = CreateSidebarButton("  N2.1. Nhập đề", topOffset); topOffset += btnHeight + gap;
+            btnDangKyThi = CreateSidebarButton("  N2.2. Chuẩn bị thi", topOffset); topOffset += btnHeight + gap;
+            btnThi = CreateSidebarButton("  N2.3. Thi trắc nghiệm", topOffset);
+            pnlSidebar.AutoScroll = true;
 
             btnDangXuat = new Button
             {
@@ -164,6 +170,9 @@ namespace TRAC_NGHIEM.Forms
             pnlSidebar.Controls.Add(btnBackupRestore);
             pnlSidebar.Controls.Add(btnXemKetQua);
             pnlSidebar.Controls.Add(btnBangDiemMonHoc);
+            pnlSidebar.Controls.Add(btnBoDe);
+            pnlSidebar.Controls.Add(btnDangKyThi);
+            pnlSidebar.Controls.Add(btnThi);
             pnlSidebar.Controls.Add(btnDangXuat);
             pnlSidebar.Controls.Add(pnlSidebarHeader);
 
@@ -221,6 +230,9 @@ namespace TRAC_NGHIEM.Forms
             btnBackupRestore.Click += (s, e) => NavigateToModule(btnBackupRestore, "SAO LƯU & PHỤC HỒI CSDL (BACKUP / RESTORE)");
             btnXemKetQua.Click += (s, e) => NavigateToModule(btnXemKetQua, "7b. XEM KẾT QUẢ & IN LẠI CÁC CÂU ĐÃ THI");
             btnBangDiemMonHoc.Click += (s, e) => NavigateToModule(btnBangDiemMonHoc, "8. BẢNG ĐIỂM MÔN HỌC (REPORT THEO MẪU TRƯỜNG)");
+            btnBoDe.Click += (s, e) => NavigateToModule(btnBoDe, "5. NHẬP ĐỀ");
+            btnDangKyThi.Click += (s, e) => NavigateToModule(btnDangKyThi, "6. CHUẨN BỊ THI");
+            btnThi.Click += (s, e) => NavigateToModule(btnThi, "7. THI TRẮC NGHIỆM");
         }
 
         private Button CreateSidebarButton(string text, int top)
@@ -249,7 +261,7 @@ namespace TRAC_NGHIEM.Forms
             {
                 btnTrangChu, btnMonHoc, btnLopSinhVien, btnGiaoVien,
                 btnTaoTaiKhoan, btnDoiMatKhau, btnBackupRestore,
-                btnXemKetQua, btnBangDiemMonHoc
+                btnXemKetQua, btnBangDiemMonHoc, btnBoDe, btnDangKyThi, btnThi
             };
 
             foreach (Button btn in allButtons)
@@ -311,13 +323,14 @@ namespace TRAC_NGHIEM.Forms
             btnBackupRestore.Visible = isGV;
             btnBackupRestore.Enabled = isGV;
 
+            btnBoDe.Visible = btnBoDe.Enabled = isGV;
+            btnDangKyThi.Visible = btnDangKyThi.Enabled = isGV;
+            btnThi.Visible = btnThi.Enabled = !isGV;
+            if (!isGV) btnThi.Location = new Point(0, btnXemKetQua.Bottom + (btnDangKyThi.Top - btnBoDe.Bottom));
+
             // Mục 7b: Xem kết quả (in lại các câu đã thi) cho phép cả Giáo viên và Sinh viên (sinh viên chỉ xem được bài của mình)
             btnXemKetQua.Visible = true;
             btnXemKetQua.Enabled = true;
-            if (!isGV)
-            {
-                btnXemKetQua.Location = new Point(0, 144 + 45);
-            }
 
             // Mục 8: Bảng điểm môn học của lớp chỉ dành cho Giáo viên
             btnBangDiemMonHoc.Visible = isGV;
@@ -329,21 +342,28 @@ namespace TRAC_NGHIEM.Forms
             try
             {
                 // Mục 7b (btnXemKetQua) cho phép cả Sinh viên lẫn Giáo viên; các mục quản trị khác bắt buộc role_GiaoVien
-                if (clickedButton != btnXemKetQua)
+                if (clickedButton == btnThi)
+                {
+                    if (SessionManager.IsGiaoVien()) throw new UnauthorizedAccessException("Chỉ sinh viên được phép thi.");
+                }
+                else if (clickedButton != btnXemKetQua)
                 {
                     SessionManager.EnsureGiaoVienPermission(title);
                 }
 
-                HighlightActiveButton(clickedButton);
-                lblCurrentPageTitle.Text = title;
-
                 if (OnNavigateModule != null)
                 {
+                    if (!CloseActiveChild()) return;
                     OnNavigateModule(clickedButton);
+                    HighlightActiveButton(clickedButton); lblCurrentPageTitle.Text = title;
                     return;
                 }
+                Form previous = _activeChildForm;
 
-                if (clickedButton == btnMonHoc)
+                if (clickedButton == btnBoDe) { OpenChildForm(new FrmBoDe()); }
+                else if (clickedButton == btnDangKyThi) { OpenChildForm(new FrmDangKyThi()); }
+                else if (clickedButton == btnThi) { OpenChildForm(new FrmThi()); }
+                else if (clickedButton == btnMonHoc)
                 {
                     OpenChildForm(new FrmMonHoc());
                 }
@@ -375,6 +395,7 @@ namespace TRAC_NGHIEM.Forms
                 {
                     OpenChildForm(new FrmBangDiemMonHoc());
                 }
+                if (_activeChildForm != previous) { HighlightActiveButton(clickedButton); lblCurrentPageTitle.Text = title; }
             }
             catch (UnauthorizedAccessException authEx)
             {
@@ -382,15 +403,24 @@ namespace TRAC_NGHIEM.Forms
             }
         }
 
+        private bool CloseActiveChild()
+        {
+            if (_activeChildForm == null) return true;
+            _activeChildForm.Close();
+            if (!_activeChildForm.IsDisposed) return false;
+            _activeChildForm = null;
+            return true;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel && !CloseActiveChild()) e.Cancel = true;
+        }
+
         public void OpenChildForm(Form childForm)
         {
-            if (_activeChildForm != null)
-            {
-                _activeChildForm.Close();
-                _activeChildForm.Dispose();
-                _activeChildForm = null;
-            }
-
+            if (!CloseActiveChild()) { childForm.Dispose(); return; }
             pnlContent.Controls.Clear();
             _activeChildForm = childForm;
             childForm.TopLevel = false;
@@ -402,8 +432,8 @@ namespace TRAC_NGHIEM.Forms
 
         public void ShowHomeDashboard()
         {
-            HighlightActiveButton(btnTrangChu);
-            lblCurrentPageTitle.Text = SessionManager.IsGiaoVien()
+            Form previous = _activeChildForm;
+            string title = SessionManager.IsGiaoVien()
                 ? "TRANG CHỦ TỔNG QUAN QUẢN TRỊ & TRẠNG THÁI SQL LOGIN (GIẢNG VIÊN)"
                 : "TRANG CHỦ CỔNG THÔNG TIN THI TRẮC NGHIỆM (SINH VIÊN)";
 
@@ -422,6 +452,7 @@ namespace TRAC_NGHIEM.Forms
             }
 
             OpenChildForm(dashboard);
+            if (_activeChildForm != previous) { HighlightActiveButton(btnTrangChu); lblCurrentPageTitle.Text = title; }
         }
 
         private void BuildGiaoVienDashboard(Form container)
@@ -773,6 +804,7 @@ namespace TRAC_NGHIEM.Forms
 
             if (confirm == DialogResult.Yes)
             {
+                if (!CloseActiveChild()) return;
                 SessionManager.ClearSession();
                 this.DialogResult = DialogResult.Retry;
                 this.Close();
