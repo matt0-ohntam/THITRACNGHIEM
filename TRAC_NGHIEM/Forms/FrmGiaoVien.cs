@@ -148,7 +148,7 @@ namespace TRAC_NGHIEM.Forms
                 Font = new Font("Segoe UI", 10F, FontStyle.Regular)
             };
 
-            lblDiaChi = CreateLabel("Địa chỉ / Bộ môn (DIACHI - Tối đa 50 ký tự):", 16, 82, 320);
+            lblDiaChi = CreateLabel("Địa chỉ (DIACHI - Tối đa 50 ký tự):", 16, 82, 320);
             txtDiaChi = new TextBox
             {
                 Location = new Point(16, 104),
@@ -356,13 +356,15 @@ namespace TRAC_NGHIEM.Forms
             if (dgvGiaoVien.Columns.Contains("SODTLL"))
                 dgvGiaoVien.Columns["SODTLL"].HeaderText = "Số ĐT liên lạc";
             if (dgvGiaoVien.Columns.Contains("DIACHI"))
-                dgvGiaoVien.Columns["DIACHI"].HeaderText = "Địa chỉ / Bộ môn";
+                dgvGiaoVien.Columns["DIACHI"].HeaderText = "Địa chỉ";
             if (dgvGiaoVien.Columns.Contains("TENDANGNHAP"))
                 dgvGiaoVien.Columns["TENDANGNHAP"].HeaderText = "Username (SQL Login)";
             if (dgvGiaoVien.Columns.Contains("TRANGTHAI_MOTA"))
                 dgvGiaoVien.Columns["TRANGTHAI_MOTA"].HeaderText = "Trạng thái Login";
             if (dgvGiaoVien.Columns.Contains("TRANGTHAI_LOGIN"))
                 dgvGiaoVien.Columns["TRANGTHAI_LOGIN"].Visible = false;
+            if (dgvGiaoVien.Columns.Contains("TRANGTHAI_TK"))
+                dgvGiaoVien.Columns["TRANGTHAI_TK"].Visible = false;
             if (dgvGiaoVien.Columns.Contains("CO_TAI_KHOAN"))
                 dgvGiaoVien.Columns["CO_TAI_KHOAN"].Visible = false;
             if (dgvGiaoVien.Columns.Contains("SO_CAU_DA_SOAN"))

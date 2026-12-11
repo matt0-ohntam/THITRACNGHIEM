@@ -2246,11 +2246,11 @@ INSERT INTO dbo.MONHOC (MAMH, TENMH, DAXOA) VALUES
 
 -- 9.3. Dữ liệu bảng GIAOVIEN (5 giảng viên: gồm GV001..GV004 và GV-8-4)
 INSERT INTO dbo.GIAOVIEN (MAGV, HO, TEN, SODTLL, DIACHI) VALUES
-(N'GV001   ', N'Nguyễn Văn', N'An',    N'0901234567  ', N'Khoa CNTT1 - PTIT Hà Nội'),
-(N'GV002   ', N'Trần Thị',   N'Bình',  N'0912345678  ', N'Khoa CNTT2 - PTIT TP.HCM'),
-(N'GV003   ', N'Lê Hoàng',   N'Cường', N'0987654321  ', N'Khoa An toàn thông tin - PTIT'),
-(N'GV004   ', N'Phạm Minh',  N'Đức',   N'0977889900  ', N'Bộ môn Công nghệ phần mềm - PTIT'),
-(N'GV-8-4  ', N'Đặng Quốc',  N'Huy',   N'0934567890  ', N'Khoa Đa phương tiện - PTIT');
+(N'GV001   ', N'Nguyễn Văn', N'An',    N'0901234567  ', N'Quận Hà Đông, Hà Nội'),
+(N'GV002   ', N'Trần Thị',   N'Bình',  N'0912345678  ', N'TP. Thủ Đức, TP.HCM'),
+(N'GV003   ', N'Lê Hoàng',   N'Cường', N'0987654321  ', N'Quận Cầu Giấy, Hà Nội'),
+(N'GV004   ', N'Phạm Minh',  N'Đức',   N'0977889900  ', N'Quận Bình Thạnh, TP.HCM'),
+(N'GV-8-4  ', N'Đặng Quốc',  N'Huy',   N'0934567890  ', N'Quận 1, TP.HCM');
 
 -- 9.4. Dữ liệu bảng SINHVIEN (6 sinh viên)
 INSERT INTO dbo.SINHVIEN (MASV, HO, TEN, NGAYSINH, DIACHI, MALOP, DAXOA) VALUES

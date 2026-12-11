@@ -65,7 +65,7 @@ erDiagram
         NVARCHAR(40) HO "NOT NULL"
         NVARCHAR(10) TEN "NOT NULL"
         NCHAR(12) SODTLL "Số ĐT liên lạc"
-        NVARCHAR(50) DIACHI "Địa chỉ / Bộ môn"
+        NVARCHAR(50) DIACHI "Địa chỉ"
     }
 
     BODE {
@@ -218,7 +218,7 @@ erDiagram
 | `HO` | `NVARCHAR(40)` | `NOT NULL` | | Họ và tên đệm của giảng viên. |
 | `TEN` | `NVARCHAR(10)` | `NOT NULL` | | Tên gọi của giảng viên. |
 | `SODTLL` | `NCHAR(12)` | `NULL` | | Số điện thoại liên lạc (10–11 chữ số). |
-| `DIACHI` | `NVARCHAR(50)` | `NULL` | | Địa chỉ liên hệ / bộ môn của giảng viên. |
+| `DIACHI` | `NVARCHAR(50)` | `NULL` | | Địa chỉ cư trú / liên hệ của giảng viên. |
 
 ### 6.5. Bảng `BODE` (Người 2 quản lý – Hợp đồng tích hợp)
 | Tên cột | Kiểu dữ liệu | Null | Ràng buộc | Mô tả |

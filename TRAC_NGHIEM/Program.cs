@@ -84,7 +84,7 @@ namespace TRAC_NGHIEM
                     Ho = "Nguyễn Kiểm",
                     Ten = "Thử",
                     SoDTLL = "0911223344",
-                    DiaChi = "Khoa CNTT - PTIT"
+                    DiaChi = "TP. Thủ Đức, TP.HCM"
                 };
                 gvBll.ThemGiaoVien(gvTemp, out msg);
 
