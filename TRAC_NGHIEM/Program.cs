@@ -247,7 +247,7 @@ namespace TRAC_NGHIEM
                 // TC20: Kiểm tra chặn đường dẫn Backup không tồn tại & chặn file .bak không hợp lệ
                 bool invalidDirBlocked = !brBll.ThucHienBackup(@"Z:\ThuMucKhongTonTai_999\test.bak", true, out msg);
                 bool invalidFileBlocked = !brBll.KiemTraFileBackupHopLe(
-                    Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\DATABASE_CONTRACT.md")),
+                    Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\README.md")),
                     out msg);
                 bool tc20 = invalidDirBlocked && invalidFileBlocked;
                 LogResult("TC20 - Chặn đường dẫn Backup sai & từ chối file không phải định dạng .bak", tc20, msg);
@@ -307,8 +307,6 @@ namespace TRAC_NGHIEM
             _testLog.AppendLine(footer);
             _testLog.AppendLine("==================================================================");
 
-            string logPath = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\test_report_18_cases.log"));
-            File.WriteAllText(logPath, _testLog.ToString(), Encoding.UTF8);
             return allPassed;
         }
 
@@ -345,7 +343,7 @@ namespace TRAC_NGHIEM
             // 3. Nghiệp vụ Giáo viên: Chặn xóa GV001 đang có BODE
             if (gvBll.XoaGiaoVien("GV001", out msg)) { summary = "Lỗ hổng: Cho phép xóa GV001 đang có BODE"; return false; }
 
-            // 4. Khởi tạo toàn bộ 9 Form giao diện (gồm cả Mục 7b và Mục 8)
+            // 4. Khởi tạo toàn bộ 12 Form giao diện (gồm cả Người 1 & Người 2)
             using (FrmMain fMain = new FrmMain())
             using (FrmMonHoc f1 = new FrmMonHoc())
             using (FrmLopSinhVien f2 = new FrmLopSinhVien())
@@ -355,15 +353,18 @@ namespace TRAC_NGHIEM
             using (FrmBackupRestore f6 = new FrmBackupRestore())
             using (FrmXemKetQua f7 = new FrmXemKetQua())
             using (FrmBangDiemMonHoc f8 = new FrmBangDiemMonHoc())
+            using (FrmBoDe f9 = new FrmBoDe())
+            using (FrmDangKyThi f10 = new FrmDangKyThi())
+            using (FrmThi f11 = new FrmThi())
             {
-                if (fMain == null || f1 == null || f2 == null || f3 == null || f4 == null || f5 == null || f6 == null || f7 == null || f8 == null)
+                if (fMain == null || f1 == null || f2 == null || f3 == null || f4 == null || f5 == null || f6 == null || f7 == null || f8 == null || f9 == null || f10 == null || f11 == null)
                 {
                     summary = "Không thể khởi tạo đầy đủ các Form";
                     return false;
                 }
             }
 
-            summary = "Tất cả 9 Form (FrmMain, FrmMonHoc, FrmLopSinhVien, FrmGiaoVien, FrmTaoTaiKhoan, FrmDoiMatKhau, FrmBackupRestore, FrmXemKetQua, FrmBangDiemMonHoc) và các nút chức năng hoạt động chính xác.";
+            summary = "Tất cả 12 Form (Người 1 + Người 2) và các nút chức năng hoạt động chính xác.";
             return true;
         }
 

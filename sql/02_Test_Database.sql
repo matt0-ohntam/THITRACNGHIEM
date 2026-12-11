@@ -45,7 +45,7 @@ PRINT N'5. KIỂM TRA THÊM MÔN HỌC, XÓA MỀM VÀ PHỤC HỒI (sp_ThemMonH
 EXEC dbo.sp_ThemMonHoc @MaMH = N'KTMT', @TenMH = N'Kiến trúc máy tính';
 EXEC dbo.sp_XoaMonHoc @MaMH = N'KTMT';
 EXEC dbo.sp_PhucHoiMonHoc @MaMH = N'KTMT';
-DELETE FROM dbo.MONHOC WHERE RTRIM(MAMH) = N'KTMT';
+DELETE FROM dbo.MONHOC WHERE MAMH = N'KTMT ';
 GO
 
 PRINT N'6. KIỂM TRA CHẶN XÓA MÔN HỌC ĐÃ CÓ ĐỀ THI (CSDL):';

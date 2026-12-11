@@ -91,10 +91,10 @@ namespace TRAC_NGHIEM.DAL
         {
             const string sql = @"
                 DELETE FROM dbo.MONHOC
-                WHERE RTRIM(MAMH) = RTRIM(@MaMH)
-                  AND NOT EXISTS (SELECT 1 FROM dbo.BODE WHERE RTRIM(MAMH) = RTRIM(@MaMH))
-                  AND NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE RTRIM(MAMH) = RTRIM(@MaMH))
-                  AND NOT EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE RTRIM(MAMH) = RTRIM(@MaMH));";
+                WHERE MAMH = @MaMH
+                  AND NOT EXISTS (SELECT 1 FROM dbo.BODE WHERE MAMH = @MaMH)
+                  AND NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE MAMH = @MaMH)
+                  AND NOT EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE MAMH = @MaMH);";
 
             SqlParameter param = new SqlParameter("@MaMH", SqlDbType.NChar, 5)
             {

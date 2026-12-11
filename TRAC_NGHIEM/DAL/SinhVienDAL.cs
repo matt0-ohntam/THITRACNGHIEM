@@ -14,11 +14,32 @@ namespace TRAC_NGHIEM.DAL
     {
         public DataTable GetSinhVienByLop(string maLop)
         {
+            // Tối ưu: Khử phép kết LOP (truy vấn TENLOP riêng 1 dòng) + Chọn/chiếu trước kết sau với WITH (INDEX = IX_SinhVien_MaLop_DaXoa)
             const string sql = @"
-                SELECT MASV, HO, TEN, HOTEN, NGAYSINH, DIACHI, MALOP, TENLOP, SO_LAN_THI
-                FROM dbo.vw_DanhSachSinhVienTheoLop
-                WHERE RTRIM(MALOP) = RTRIM(@MaLop)
-                ORDER BY TEN ASC, HO ASC, MASV ASC;";
+                DECLARE @TenLop NVARCHAR(40);
+                SELECT @TenLop = TENLOP FROM dbo.LOP WHERE MALOP = @MaLop;
+
+                SELECT
+                    RTRIM(sv.MASV) AS MASV,
+                    sv.HO,
+                    sv.TEN,
+                    (sv.HO + N' ' + sv.TEN) AS HOTEN,
+                    sv.NGAYSINH,
+                    sv.DIACHI,
+                    RTRIM(sv.MALOP) AS MALOP,
+                    ISNULL(@TenLop, N'') AS TENLOP,
+                    ISNULL(bd.SO_LAN_THI, 0) AS SO_LAN_THI
+                FROM (
+                    SELECT MASV, HO, TEN, NGAYSINH, DIACHI, MALOP
+                    FROM dbo.SINHVIEN WITH (INDEX = IX_SinhVien_MaLop_DaXoa)
+                    WHERE MALOP = @MaLop AND DAXOA = 0
+                ) sv
+                LEFT JOIN (
+                    SELECT MASV, COUNT(*) AS SO_LAN_THI
+                    FROM dbo.BANGDIEM
+                    GROUP BY MASV
+                ) bd ON sv.MASV = bd.MASV
+                ORDER BY sv.TEN ASC, sv.HO ASC, sv.MASV ASC;";
 
             SqlParameter param = new SqlParameter("@MaLop", SqlDbType.NChar, 8)
             {
@@ -42,13 +63,13 @@ namespace TRAC_NGHIEM.DAL
             const string sql = @"
                 SELECT MASV, HO, TEN, HOTEN, NGAYSINH, DIACHI, MALOP, TENLOP, SO_LAN_THI
                 FROM dbo.vw_DanhSachSinhVienTheoLop
-                WHERE (RTRIM(@MaLop) = N'' OR RTRIM(MALOP) = RTRIM(@MaLop))
+                WHERE (@MaLop = N'' OR MALOP = @MaLop)
                   AND (MASV LIKE @Keyword OR HO LIKE @Keyword OR TEN LIKE @Keyword OR HOTEN LIKE @Keyword)
                 ORDER BY MALOP ASC, TEN ASC, HO ASC;";
 
             SqlParameter[] parameters = new SqlParameter[]
             {
-                new SqlParameter("@MaLop", SqlDbType.NChar, 8) { Value = (maLop ?? string.Empty).Trim().ToUpperInvariant() },
+                new SqlParameter("@MaLop", SqlDbType.NVarChar, 8) { Value = (maLop ?? string.Empty).Trim().ToUpperInvariant() },
                 new SqlParameter("@Keyword", SqlDbType.NVarChar, 60) { Value = "%" + (keyword ?? string.Empty).Trim() + "%" }
             };
 
@@ -60,15 +81,18 @@ namespace TRAC_NGHIEM.DAL
             const string sql = @"
                 SELECT RTRIM(MASV) AS MASV, HO, TEN, (HO + N' ' + TEN) AS HOTEN, NGAYSINH, DIACHI, RTRIM(MALOP) AS MALOP
                 FROM dbo.SINHVIEN
-                WHERE DAXOA = 1 AND (RTRIM(@MaLop) = N'' OR RTRIM(MALOP) = RTRIM(@MaLop))
+                WHERE (@MaLopClean = N'' OR MALOP = @MaLop)
+                  AND DAXOA = 1
                 ORDER BY MASV ASC;";
 
-            SqlParameter param = new SqlParameter("@MaLop", SqlDbType.NChar, 8)
+            string cleanLop = (maLop ?? string.Empty).Trim().ToUpperInvariant();
+            SqlParameter[] parameters = new SqlParameter[]
             {
-                Value = (maLop ?? string.Empty).Trim().ToUpperInvariant()
+                new SqlParameter("@MaLopClean", SqlDbType.NVarChar, 8) { Value = cleanLop },
+                new SqlParameter("@MaLop", SqlDbType.NChar, 8) { Value = cleanLop }
             };
 
-            return DatabaseConnection.ExecuteQuery(sql, CommandType.Text, param);
+            return DatabaseConnection.ExecuteQuery(sql, CommandType.Text, parameters);
         }
 
         public void InsertSinhVien(SinhVien sv)

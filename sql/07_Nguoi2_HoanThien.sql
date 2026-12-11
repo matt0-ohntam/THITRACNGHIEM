@@ -1,11 +1,22 @@
-/* Người 2. Chạy trong database đích đã có schema 01 và 04; KHÔNG chứa USE.
-   Không chạy 01 trên database có dữ liệu. Sao lưu và kiểm thử cô lập trước khi cài.
-   Quy ước: nếu đủ câu cùng trình độ, dùng 100% trình độ đó; nếu không,
-   lấy ceil(70%) cùng trình độ và phần còn lại thấp hơn (A: B/C; B: C).
-   Hết giờ được chấm khi client gọi lại start/save/submit, không có SQL Agent.
-   Các tài khoản đặc quyền dbo/sysadmin ngoài mô hình bảo mật của ứng dụng. */
+/* Người 2: Nghiệp vụ 5 (Nhập đề), 6 (Chuẩn bị thi), 7 (Thi trắc nghiệm).
+   Chạy trong database đích đã có schema 01_Setup_TRAC_NGHIEM.sql; KHÔNG chứa USE.
+   Đã tối ưu truy vấn: Index Seek trên N2_CauThi(CAUHOI), gộp đếm câu 1 lần trên
+   IX_BODE_MaMH_TrinhDo, khử phép kết & chọn/chiếu trước kết sau ở N2_LichThi,
+   và tự dọn các SP/Function bản nháp cũ không còn sử dụng. */
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
+GO
+DROP PROCEDURE IF EXISTS
+    dbo.sp_ThemCauHoi,
+    dbo.sp_SuaCauHoi,
+    dbo.sp_XoaCauHoi,
+    dbo.sp_LayDanhSachBoDe,
+    dbo.sp_KiemTraChiTietSoLuongDeThi,
+    dbo.sp_DangKyThi,
+    dbo.sp_LayThongTinThi,
+    dbo.sp_LayDeThi,
+    dbo.sp_NopBaiVaChamDiem;
+DROP FUNCTION IF EXISTS dbo.fn_KiemTraSoLuongCauHoi;
 GO
 IF OBJECT_ID(N'dbo.N2_PhienThi', N'U') IS NULL
 CREATE TABLE dbo.N2_PhienThi (
@@ -28,6 +39,8 @@ CREATE TABLE dbo.N2_CauThi (
     CONSTRAINT FK_N2_CauThi_BoDe FOREIGN KEY (CAUHOI) REFERENCES dbo.BODE(CAUHOI),
     CONSTRAINT CK_N2_Chon CHECK (DA_CHON IS NULL OR DA_CHON IN (N'A',N'B',N'C',N'D'))
 );
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.N2_CauThi') AND name = N'IX_N2_CauThi_CauHoi')
+    CREATE NONCLUSTERED INDEX IX_N2_CauThi_CauHoi ON dbo.N2_CauThi (CAUHOI);
 GO
 /* Giữ nguyên câu đã phát hoặc đã xuất hiện trong báo cáo cũ; bao gồm sửa trực tiếp. */
 CREATE OR ALTER TRIGGER dbo.tr_N2_BaoVeCauHoi ON dbo.BODE AFTER UPDATE, DELETE AS
@@ -78,9 +91,13 @@ BEGIN
  SET NOCOUNT ON;
  IF ISNULL(IS_MEMBER(N'role_GiaoVien'),0)<>1 OR NOT EXISTS(SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV=SUSER_SNAME()) THROW 51001,N'Chỉ giáo viên được phép.',1;
  IF @SOCAU IS NULL OR @SOCAU NOT BETWEEN 10 AND 100 OR @TRINHDO IS NULL OR @TRINHDO NOT IN(N'A',N'B',N'C') OR NOT EXISTS(SELECT 1 FROM dbo.MONHOC WHERE MAMH=@MAMH AND DAXOA=0) THROW 51004,N'Thông số đề không hợp lệ.',1;
- DECLARE @chinh int,@thap int,@can int=CEILING(@SOCAU*0.7);
- SELECT @chinh=COUNT(*) FROM dbo.BODE WHERE MAMH=@MAMH AND TRINHDO=@TRINHDO;
- SELECT @thap=COUNT(*) FROM dbo.BODE WHERE MAMH=@MAMH AND ((@TRINHDO=N'A' AND TRINHDO IN(N'B',N'C')) OR (@TRINHDO=N'B' AND TRINHDO=N'C'));
+ DECLARE @chinh int=0,@thap int=0,@can int=CEILING(@SOCAU*0.7);
+ -- Đếm gộp cả câu chính và câu thấp hơn trong 1 lần duyệt duy nhất trên IX_BODE_MaMH_TrinhDo
+ SELECT
+  @chinh=ISNULL(SUM(CASE WHEN TRINHDO=@TRINHDO THEN 1 ELSE 0 END),0),
+  @thap=ISNULL(SUM(CASE WHEN (@TRINHDO=N'A' AND TRINHDO IN(N'B',N'C')) OR (@TRINHDO=N'B' AND TRINHDO=N'C') THEN 1 ELSE 0 END),0)
+ FROM dbo.BODE WITH (INDEX=IX_BODE_MaMH_TrinhDo)
+ WHERE MAMH=@MAMH;
  SELECT @chinh AS SO_CAU_CHINH,@thap AS SO_CAU_THAP,CAST(CASE WHEN @chinh>=@SOCAU OR (@TRINHDO<>N'C' AND @chinh>=@can AND @thap>=@SOCAU-@can) THEN 1 ELSE 0 END AS bit) AS HOP_LE;
 END;
 GO
@@ -91,9 +108,12 @@ BEGIN
  IF ISNULL(IS_MEMBER(N'role_GiaoVien'),0)<>1 OR NOT EXISTS(SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV=@gv) THROW 51001,N'Chỉ giáo viên được phép.',1;
  IF @LAN IS NULL OR @LAN NOT BETWEEN 1 AND 2 OR @SOCAU IS NULL OR @SOCAU NOT BETWEEN 10 AND 100 OR @THOIGIAN IS NULL OR @THOIGIAN NOT BETWEEN 5 AND 60 OR @NGAYTHI IS NULL OR @NGAYTHI<GETDATE() OR @TRINHDO IS NULL OR @TRINHDO NOT IN(N'A',N'B',N'C') OR NOT EXISTS(SELECT 1 FROM dbo.LOP WHERE MALOP=@MALOP) OR NOT EXISTS(SELECT 1 FROM dbo.MONHOC WHERE MAMH=@MAMH AND DAXOA=0) THROW 51004,N'Thông số đăng ký không hợp lệ.',1;
  BEGIN TRAN;
- DECLARE @chinh int,@thap int,@can int=CEILING(@SOCAU*0.7);
- SELECT @chinh=COUNT(*) FROM dbo.BODE WITH (HOLDLOCK) WHERE MAMH=@MAMH AND TRINHDO=@TRINHDO;
- SELECT @thap=COUNT(*) FROM dbo.BODE WITH (HOLDLOCK) WHERE MAMH=@MAMH AND ((@TRINHDO=N'A' AND TRINHDO IN(N'B',N'C')) OR (@TRINHDO=N'B' AND TRINHDO=N'C'));
+ DECLARE @chinh int=0,@thap int=0,@can int=CEILING(@SOCAU*0.7);
+ SELECT
+  @chinh=ISNULL(SUM(CASE WHEN TRINHDO=@TRINHDO THEN 1 ELSE 0 END),0),
+  @thap=ISNULL(SUM(CASE WHEN (@TRINHDO=N'A' AND TRINHDO IN(N'B',N'C')) OR (@TRINHDO=N'B' AND TRINHDO=N'C') THEN 1 ELSE 0 END),0)
+ FROM dbo.BODE WITH (INDEX=IX_BODE_MaMH_TrinhDo, HOLDLOCK)
+ WHERE MAMH=@MAMH;
  IF NOT (@chinh>=@SOCAU OR (@TRINHDO<>N'C' AND @chinh>=@can AND @thap>=@SOCAU-@can)) THROW 51005,N'Không đủ câu hỏi.',1;
  INSERT dbo.GIAOVIEN_DANGKY(MAGV,MALOP,MAMH,TRINHDO,NGAYTHI,LAN,SOCAUTHI,THOIGIAN) VALUES(@gv,@MALOP,@MAMH,@TRINHDO,@NGAYTHI,@LAN,@SOCAU,@THOIGIAN);
  COMMIT;
@@ -103,16 +123,23 @@ CREATE OR ALTER PROCEDURE dbo.N2_DanhSachDangKy AS
 BEGIN
  SET NOCOUNT ON;
  IF ISNULL(IS_MEMBER(N'role_GiaoVien'),0)<>1 OR NOT EXISTS(SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV=SUSER_SNAME()) THROW 51001,N'Chỉ giáo viên được phép.',1;
- SELECT * FROM dbo.GIAOVIEN_DANGKY ORDER BY NGAYTHI DESC;
+ SELECT MAGV,MALOP,MAMH,TRINHDO,NGAYTHI,LAN,SOCAUTHI,THOIGIAN FROM dbo.GIAOVIEN_DANGKY ORDER BY NGAYTHI DESC;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.N2_LichThi AS
 BEGIN
  SET NOCOUNT ON;
- IF ISNULL(IS_MEMBER(N'role_SinhVien'),0)<>1 OR ISNULL(IS_MEMBER(N'role_GiaoVien'),0)=1 OR NOT EXISTS(SELECT 1 FROM dbo.SINHVIEN WHERE MASV=SUSER_SNAME() AND DAXOA=0) THROW 51006,N'Chỉ sinh viên được phép.',1;
- SELECT d.MALOP,l.TENLOP,s.MASV,s.HO,s.TEN,d.MAMH,m.TENMH,d.TRINHDO,d.NGAYTHI,d.LAN,d.SOCAUTHI,d.THOIGIAN
- FROM dbo.SINHVIEN s JOIN dbo.LOP l ON l.MALOP=s.MALOP JOIN dbo.GIAOVIEN_DANGKY d ON d.MALOP=s.MALOP JOIN dbo.MONHOC m ON m.MAMH=d.MAMH
- WHERE s.MASV=SUSER_SNAME() AND s.DAXOA=0 AND m.DAXOA=0 ORDER BY d.NGAYTHI DESC;
+ IF ISNULL(IS_MEMBER(N'role_SinhVien'),0)<>1 OR ISNULL(IS_MEMBER(N'role_GiaoVien'),0)=1 THROW 51006,N'Chỉ sinh viên được phép.',1;
+ DECLARE @sv nchar(8),@ho nvarchar(40),@ten nvarchar(10),@lop nchar(8),@tenlop nvarchar(40);
+ -- Khử 2 phép kết SINHVIEN và LOP: truy vấn riêng 1 dòng theo khóa chính
+ SELECT @sv=MASV,@ho=HO,@ten=TEN,@lop=MALOP FROM dbo.SINHVIEN WHERE MASV=CAST(SUSER_SNAME() AS nchar(8)) AND DAXOA=0;
+ IF @sv IS NULL THROW 51006,N'Chỉ sinh viên được phép.',1;
+ SELECT @tenlop=TENLOP FROM dbo.LOP WHERE MALOP=@lop;
+ -- Chọn/chiếu trước, phép kết thực hiện sau
+ SELECT @lop AS MALOP,@tenlop AS TENLOP,@sv AS MASV,@ho AS HO,@ten AS TEN,d.MAMH,m.TENMH,d.TRINHDO,d.NGAYTHI,d.LAN,d.SOCAUTHI,d.THOIGIAN
+ FROM (SELECT MAMH,TRINHDO,NGAYTHI,LAN,SOCAUTHI,THOIGIAN FROM dbo.GIAOVIEN_DANGKY WHERE MALOP=@lop) d
+ INNER JOIN (SELECT MAMH,TENMH FROM dbo.MONHOC WHERE DAXOA=0) m ON m.MAMH=d.MAMH
+ ORDER BY d.NGAYTHI DESC;
 END;
 GO
 /* Internal: caller holds update lock on session in a transaction. Never grant execute. */
@@ -145,10 +172,14 @@ BEGIN
   IF EXISTS(SELECT 1 FROM dbo.BANGDIEM WHERE MASV=@sv AND MAMH=@MAMH AND LAN=@LAN) THROW 51007,N'Bài thi đã có điểm.',1;
   SELECT @trinhdo=TRINHDO,@n=SOCAUTHI,@phut=THOIGIAN,@ngay=NGAYTHI FROM dbo.GIAOVIEN_DANGKY WITH (HOLDLOCK) WHERE MALOP=@lop AND MAMH=@MAMH AND LAN=@LAN;
   IF @n IS NULL OR @now<@ngay THROW 51009,N'Chưa đến giờ thi hoặc không có lịch.',1;
-  SELECT @main=COUNT(*) FROM dbo.BODE WITH (HOLDLOCK) WHERE MAMH=@MAMH AND TRINHDO=@trinhdo;
-  SELECT @lower=COUNT(*) FROM dbo.BODE WITH (HOLDLOCK) WHERE MAMH=@MAMH AND ((@trinhdo=N'A' AND TRINHDO IN(N'B',N'C')) OR (@trinhdo=N'B' AND TRINHDO=N'C'));
-  IF @main>=@n SET @main=@n;
-  ELSE BEGIN SET @main=CEILING(@n*0.7); IF @DUNG_LAI=0 AND (@trinhdo=N'C' OR @lower<@n-@main OR (SELECT COUNT(*) FROM dbo.BODE WHERE MAMH=@MAMH AND TRINHDO=@trinhdo)<@main) THROW 51005,N'Không đủ câu hỏi.',1; END
+  DECLARE @availMain int=0;
+  SELECT
+   @availMain=ISNULL(SUM(CASE WHEN TRINHDO=@trinhdo THEN 1 ELSE 0 END),0),
+   @lower=ISNULL(SUM(CASE WHEN (@trinhdo=N'A' AND TRINHDO IN(N'B',N'C')) OR (@trinhdo=N'B' AND TRINHDO=N'C') THEN 1 ELSE 0 END),0)
+  FROM dbo.BODE WITH (INDEX=IX_BODE_MaMH_TrinhDo, HOLDLOCK)
+  WHERE MAMH=@MAMH;
+  IF @availMain>=@n SET @main=@n;
+  ELSE BEGIN SET @main=CEILING(@n*0.7); IF @DUNG_LAI=0 AND (@trinhdo=N'C' OR @lower<@n-@main OR @availMain<@main) THROW 51005,N'Không đủ câu hỏi.',1; END
   SET @han=DATEADD(minute,@phut,@now);
   INSERT dbo.N2_PhienThi(MASV,MAMH,LAN,MALOP,BATDAU,HANCHOT,SOCAU) VALUES(@sv,@MAMH,@LAN,@lop,@now,@han,@n);
   DECLARE @selected TABLE (CAUHOI int PRIMARY KEY);
@@ -217,16 +248,7 @@ BEGIN
  COMMIT;
 END;
 GO
-/* Deny legacy APIs even if public/schema-level EXECUTE was granted elsewhere. */
-DENY EXECUTE ON dbo.sp_LayDeThi TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_NopBaiVaChamDiem TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_ThemCauHoi TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_SuaCauHoi TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_XoaCauHoi TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_LayDanhSachBoDe TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_DangKyThi TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_LayThongTinThi TO role_SinhVien;
-DENY EXECUTE ON dbo.sp_KiemTraChiTietSoLuongDeThi TO role_SinhVien;
+/* Phân quyền tối thiểu cho role_SinhVien và role_GiaoVien */
 DENY SELECT,INSERT,UPDATE,DELETE ON dbo.BODE TO role_SinhVien;
 DENY INSERT,UPDATE,DELETE ON dbo.GIAOVIEN_DANGKY TO role_SinhVien;
 DENY SELECT,INSERT,UPDATE,DELETE ON dbo.BANGDIEM TO role_SinhVien;

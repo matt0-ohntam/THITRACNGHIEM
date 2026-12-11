@@ -198,6 +198,23 @@ CREATE NONCLUSTERED INDEX IX_BODE_MaMH_TrinhDo
 ON dbo.BODE (MAMH, TRINHDO);
 GO
 
+CREATE NONCLUSTERED INDEX IX_BODE_MaGV
+ON dbo.BODE (MAGV);
+GO
+
+CREATE NONCLUSTERED INDEX IX_GVDK_MaMH
+ON dbo.GIAOVIEN_DANGKY (MAMH);
+GO
+
+CREATE NONCLUSTERED INDEX IX_GVDK_MaGV
+ON dbo.GIAOVIEN_DANGKY (MAGV);
+GO
+
+CREATE NONCLUSTERED INDEX IX_BangDiem_MaMH_Lan
+ON dbo.BANGDIEM (MAMH, LAN)
+INCLUDE (NGAYTHI, DIEM);
+GO
+
 -- Tạo 2 Database Role chuẩn theo đề
 CREATE ROLE [role_GiaoVien];
 CREATE ROLE [role_SinhVien];
@@ -207,32 +224,61 @@ GO
   PHẦN 5: TẠO CÁC VIEW PHỤC VỤ TRUY VẤN & BÁO CÁO
 ==============================================================================*/
 
--- 5.1. View Danh sách môn học
+-- 5.1. View Danh sách môn học (Loại bỏ truy vấn con tương quan; chọn/chiếu trước, kết sau)
 CREATE VIEW dbo.vw_DanhSachMonHoc
 AS
 SELECT
     RTRIM(m.MAMH) AS MAMH,
     m.TENMH,
     m.DAXOA,
-    (SELECT COUNT(*) FROM dbo.BODE b WHERE b.MAMH = m.MAMH) AS SO_CAU_HOI,
-    (SELECT COUNT(*) FROM dbo.GIAOVIEN_DANGKY dk WHERE dk.MAMH = m.MAMH) AS SO_LICH_THI,
-    (SELECT COUNT(*) FROM dbo.BANGDIEM bd WHERE bd.MAMH = m.MAMH) AS SO_BAI_THI
-FROM dbo.MONHOC m
-WHERE m.DAXOA = 0;
+    ISNULL(b.SO_CAU_HOI, 0) AS SO_CAU_HOI,
+    ISNULL(dk.SO_LICH_THI, 0) AS SO_LICH_THI,
+    ISNULL(bd.SO_BAI_THI, 0) AS SO_BAI_THI
+FROM (
+    SELECT MAMH, TENMH, DAXOA
+    FROM dbo.MONHOC
+    WHERE DAXOA = 0
+) m
+LEFT JOIN (
+    SELECT MAMH, COUNT(*) AS SO_CAU_HOI
+    FROM dbo.BODE
+    GROUP BY MAMH
+) b ON b.MAMH = m.MAMH
+LEFT JOIN (
+    SELECT MAMH, COUNT(*) AS SO_LICH_THI
+    FROM dbo.GIAOVIEN_DANGKY
+    GROUP BY MAMH
+) dk ON dk.MAMH = m.MAMH
+LEFT JOIN (
+    SELECT MAMH, COUNT(*) AS SO_BAI_THI
+    FROM dbo.BANGDIEM
+    GROUP BY MAMH
+) bd ON bd.MAMH = m.MAMH;
 GO
 
--- 5.2. View Danh sách lớp kèm sĩ số sinh viên hiện tại
+-- 5.2. View Danh sách lớp kèm sĩ số sinh viên hiện tại (Loại bỏ truy vấn con tương quan)
 CREATE VIEW dbo.vw_DanhSachLop
 AS
 SELECT
     RTRIM(l.MALOP) AS MALOP,
     l.TENLOP,
-    (SELECT COUNT(*) FROM dbo.SINHVIEN sv WHERE sv.MALOP = l.MALOP AND sv.DAXOA = 0) AS SI_SO,
-    (SELECT COUNT(*) FROM dbo.GIAOVIEN_DANGKY dk WHERE dk.MALOP = l.MALOP) AS SO_LICH_THI
-FROM dbo.LOP l;
+    ISNULL(sv.SI_SO, 0) AS SI_SO,
+    ISNULL(dk.SO_LICH_THI, 0) AS SO_LICH_THI
+FROM dbo.LOP l
+LEFT JOIN (
+    SELECT MALOP, COUNT(*) AS SI_SO
+    FROM dbo.SINHVIEN
+    WHERE DAXOA = 0
+    GROUP BY MALOP
+) sv ON sv.MALOP = l.MALOP
+LEFT JOIN (
+    SELECT MALOP, COUNT(*) AS SO_LICH_THI
+    FROM dbo.GIAOVIEN_DANGKY
+    GROUP BY MALOP
+) dk ON dk.MALOP = l.MALOP;
 GO
 
--- 5.3. View Danh sách sinh viên theo lớp (Đối chiếu trạng thái SQL Login)
+-- 5.3. View Danh sách sinh viên theo lớp (Chọn/chiếu trước, kết sau; loại bỏ subquery tương quan)
 CREATE VIEW dbo.vw_DanhSachSinhVienTheoLop
 AS
 SELECT
@@ -249,20 +295,28 @@ SELECT
         WHEN sp.principal_id IS NOT NULL AND sp.is_disabled = 0 AND dp.principal_id IS NOT NULL THEN 1
         ELSE 0
     END AS TRANGTHAI_TK,
-    (SELECT COUNT(*) FROM dbo.BANGDIEM bd WHERE bd.MASV = sv.MASV) AS SO_LAN_THI
-FROM dbo.SINHVIEN sv
+    ISNULL(bd.SO_LAN_THI, 0) AS SO_LAN_THI
+FROM (
+    SELECT MASV, HO, TEN, NGAYSINH, DIACHI, MALOP, DAXOA
+    FROM dbo.SINHVIEN
+    WHERE DAXOA = 0
+) sv
 INNER JOIN dbo.LOP l ON sv.MALOP = l.MALOP
+LEFT JOIN (
+    SELECT MASV, COUNT(*) AS SO_LAN_THI
+    FROM dbo.BANGDIEM
+    GROUP BY MASV
+) bd ON bd.MASV = sv.MASV
 LEFT JOIN sys.server_principals sp
     ON sp.name = RTRIM(sv.MASV) COLLATE DATABASE_DEFAULT
    AND sp.type = 'S'
 LEFT JOIN sys.database_principals dp
     ON dp.sid = sp.sid
    AND dp.type = 'S'
-   AND dp.name = RTRIM(sv.MASV) COLLATE DATABASE_DEFAULT
-WHERE sv.DAXOA = 0;
+   AND dp.name = RTRIM(sv.MASV) COLLATE DATABASE_DEFAULT;
 GO
 
--- 5.4. View Danh sách giáo viên kèm trạng thái SQL Server Login
+-- 5.4. View Danh sách giáo viên (Khử điều kiện EXISTS lặp 4 lần & loại bỏ subquery tương quan)
 CREATE VIEW dbo.vw_DanhSachGiaoVien
 AS
 SELECT
@@ -273,68 +327,53 @@ SELECT
     RTRIM(ISNULL(gv.SODTLL, N'')) AS SODTLL,
     ISNULL(gv.DIACHI, N'') AS DIACHI,
     CASE
-        WHEN sp.principal_id IS NOT NULL
-         AND dp.principal_id IS NOT NULL
-         AND EXISTS (
-             SELECT 1
-             FROM sys.database_role_members drm
-             INNER JOIN sys.database_principals r ON drm.role_principal_id = r.principal_id
-             WHERE drm.member_principal_id = dp.principal_id
-               AND r.name = N'role_GiaoVien'
-         )
+        WHEN sp.principal_id IS NOT NULL AND dp.principal_id IS NOT NULL AND role_gv.IS_IN_ROLE = 1
         THEN sp.name
         ELSE NULL
     END AS TENDANGNHAP,
     CASE
-        WHEN sp.principal_id IS NOT NULL
-         AND dp.principal_id IS NOT NULL
-         AND EXISTS (
-             SELECT 1
-             FROM sys.database_role_members drm
-             INNER JOIN sys.database_principals r ON drm.role_principal_id = r.principal_id
-             WHERE drm.member_principal_id = dp.principal_id
-               AND r.name = N'role_GiaoVien'
-         )
+        WHEN sp.principal_id IS NOT NULL AND dp.principal_id IS NOT NULL AND role_gv.IS_IN_ROLE = 1
         THEN 1
         ELSE 0
     END AS CO_TAI_KHOAN,
     CASE
-        WHEN sp.principal_id IS NOT NULL
-         AND dp.principal_id IS NOT NULL
-         AND sp.is_disabled = 0
-         AND EXISTS (
-             SELECT 1
-             FROM sys.database_role_members drm
-             INNER JOIN sys.database_principals r ON drm.role_principal_id = r.principal_id
-             WHERE drm.member_principal_id = dp.principal_id
-               AND r.name = N'role_GiaoVien'
-         )
+        WHEN sp.principal_id IS NOT NULL AND dp.principal_id IS NOT NULL AND role_gv.IS_IN_ROLE = 1 AND sp.is_disabled = 0
         THEN 1
         ELSE 0
     END AS TRANGTHAI_TK,
     CASE
-        WHEN sp.principal_id IS NULL OR dp.principal_id IS NULL
-          OR NOT EXISTS (
-             SELECT 1
-             FROM sys.database_role_members drm
-             INNER JOIN sys.database_principals r ON drm.role_principal_id = r.principal_id
-             WHERE drm.member_principal_id = dp.principal_id
-               AND r.name = N'role_GiaoVien'
-          )
+        WHEN sp.principal_id IS NULL OR dp.principal_id IS NULL OR ISNULL(role_gv.IS_IN_ROLE, 0) = 0
         THEN N'Chưa tạo'
         WHEN sp.is_disabled = 1 THEN N'Đã vô hiệu hóa'
         ELSE N'Đang hoạt động'
     END AS TRANGTHAI_MOTA,
-    (SELECT COUNT(*) FROM dbo.BODE b WHERE b.MAGV = gv.MAGV) AS SO_CAU_DA_SOAN,
-    (SELECT COUNT(*) FROM dbo.GIAOVIEN_DANGKY dk WHERE dk.MAGV = gv.MAGV) AS SO_LICH_DANG_KY
+    ISNULL(b.SO_CAU_DA_SOAN, 0) AS SO_CAU_DA_SOAN,
+    ISNULL(dk.SO_LICH_DANG_KY, 0) AS SO_LICH_DANG_KY
 FROM dbo.GIAOVIEN gv
+LEFT JOIN (
+    SELECT MAGV, COUNT(*) AS SO_CAU_DA_SOAN
+    FROM dbo.BODE
+    GROUP BY MAGV
+) b ON b.MAGV = gv.MAGV
+LEFT JOIN (
+    SELECT MAGV, COUNT(*) AS SO_LICH_DANG_KY
+    FROM dbo.GIAOVIEN_DANGKY
+    GROUP BY MAGV
+) dk ON dk.MAGV = gv.MAGV
 LEFT JOIN sys.server_principals sp
     ON sp.name = RTRIM(gv.MAGV) COLLATE DATABASE_DEFAULT
    AND sp.type = 'S'
 LEFT JOIN sys.database_principals dp
     ON dp.sid = sp.sid
    AND dp.type = 'S'
-   AND dp.name = RTRIM(gv.MAGV) COLLATE DATABASE_DEFAULT;
+   AND dp.name = RTRIM(gv.MAGV) COLLATE DATABASE_DEFAULT
+OUTER APPLY (
+    SELECT TOP 1 1 AS IS_IN_ROLE
+    FROM sys.database_role_members drm
+    INNER JOIN sys.database_principals r ON drm.role_principal_id = r.principal_id
+    WHERE drm.member_principal_id = dp.principal_id
+      AND r.name = N'role_GiaoVien'
+) role_gv;
 GO
 
 /*==============================================================================
@@ -423,7 +462,8 @@ BEGIN
 
     IF @IsRoleGV = 1
     BEGIN
-        IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = UPPER(@LoginName))
+        DECLARE @MaGVLogin NCHAR(8) = CAST(UPPER(@LoginName) AS NCHAR(8));
+        IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = @MaGVLogin)
         BEGIN
             RAISERROR(N'Tài khoản SQL Login [%s] thuộc role_GiaoVien nhưng không khớp với bất kỳ MAGV nào trong bảng GIAOVIEN!', 16, 1, @LoginName);
             RETURN;
@@ -442,39 +482,50 @@ BEGIN
             N'' AS TENLOP,
             CAST(0 AS BIT) AS SV_DAXOA
         FROM dbo.GIAOVIEN gv
-        WHERE RTRIM(gv.MAGV) = UPPER(@LoginName);
+        WHERE gv.MAGV = @MaGVLogin;
         RETURN;
     END
 
     IF @IsRoleSV = 1
     BEGIN
-        IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = UPPER(@LoginName))
+        DECLARE @MaSVLogin NCHAR(8) = CAST(UPPER(@LoginName) AS NCHAR(8));
+        DECLARE @SvHo NVARCHAR(40), @SvTen NVARCHAR(10), @SvMaLop NCHAR(8), @SvDaXoa BIT, @SvTenLop NVARCHAR(40);
+
+        SELECT
+            @SvHo = sv.HO,
+            @SvTen = sv.TEN,
+            @SvMaLop = sv.MALOP,
+            @SvDaXoa = sv.DAXOA
+        FROM dbo.SINHVIEN sv
+        WHERE sv.MASV = @MaSVLogin;
+
+        IF @SvHo IS NULL
         BEGIN
             RAISERROR(N'Tài khoản SQL Login [%s] thuộc role_SinhVien nhưng không khớp với bất kỳ MASV nào trong bảng SINHVIEN!', 16, 1, @LoginName);
             RETURN;
         END
 
-        IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = UPPER(@LoginName) AND DAXOA = 1)
+        IF @SvDaXoa = 1
         BEGIN
             RAISERROR(N'Hồ sơ sinh viên [%s] hiện đã ngừng hoạt động, không được phép đăng nhập!', 16, 1, @LoginName);
             RETURN;
         END
 
+        -- Khử phép kết LOP: truy vấn riêng 1 dòng theo khóa chính MALOP
+        SELECT @SvTenLop = TENLOP FROM dbo.LOP WHERE MALOP = @SvMaLop;
+
         SELECT
-            RTRIM(sv.MASV) AS TENDANGNHAP,
+            RTRIM(@MaSVLogin) AS TENDANGNHAP,
             @DbUserName AS DB_USERNAME,
             N'SINHVIEN' AS QUYEN,
             N'role_SinhVien' AS ROLE_NAME,
             CAST(1 AS BIT) AS TRANGTHAI,
             N'' AS MAGV,
-            RTRIM(sv.MASV) AS MASV,
-            (sv.HO + N' ' + sv.TEN) AS HOTEN,
-            RTRIM(sv.MALOP) AS MALOP,
-            ISNULL(l.TENLOP, N'') AS TENLOP,
-            sv.DAXOA AS SV_DAXOA
-        FROM dbo.SINHVIEN sv
-        INNER JOIN dbo.LOP l ON sv.MALOP = l.MALOP
-        WHERE RTRIM(sv.MASV) = UPPER(@LoginName);
+            RTRIM(@MaSVLogin) AS MASV,
+            (@SvHo + N' ' + @SvTen) AS HOTEN,
+            RTRIM(@SvMaLop) AS MALOP,
+            ISNULL(@SvTenLop, N'') AS TENLOP,
+            @SvDaXoa AS SV_DAXOA;
         RETURN;
     END
 
@@ -482,31 +533,35 @@ BEGIN
 END;
 GO
 
--- 7.2. Stored Procedure Quản lý Môn Học
+-- 7.2. Stored Procedure Quản lý Môn Học (SARGable Index Seek, không bọc hàm RTRIM trên cột khóa)
 CREATE PROCEDURE dbo.sp_ThemMonHoc
     @MaMH   NCHAR(5),
     @TenMH  NVARCHAR(40)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaMH = UPPER(LTRIM(RTRIM(@MaMH)));
-    SET @TenMH = LTRIM(RTRIM(@TenMH));
+    DECLARE @MaMHClean NVARCHAR(5) = UPPER(LTRIM(RTRIM(ISNULL(@MaMH, N''))));
+    SET @TenMH = LTRIM(RTRIM(ISNULL(@TenMH, N'')));
 
-    IF LEN(@MaMH) = 0 OR LEN(@TenMH) = 0
+    IF LEN(@MaMHClean) = 0 OR LEN(@TenMH) = 0
     BEGIN
         RAISERROR(N'Mã môn học và Tên môn học không được để trống!', 16, 1);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.MONHOC WHERE RTRIM(MAMH) = RTRIM(@MaMH) AND DAXOA = 0)
+    DECLARE @MaMHKey NCHAR(5) = CAST(@MaMHClean AS NCHAR(5));
+    DECLARE @ExistingDaXoa BIT;
+    SELECT @ExistingDaXoa = DAXOA FROM dbo.MONHOC WHERE MAMH = @MaMHKey;
+
+    IF @ExistingDaXoa = 0
     BEGIN
-        RAISERROR(N'Mã môn học [%s] đã tồn tại!', 16, 1, @MaMH);
+        RAISERROR(N'Mã môn học [%s] đã tồn tại!', 16, 1, @MaMHClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.MONHOC WHERE RTRIM(MAMH) = RTRIM(@MaMH) AND DAXOA = 1)
+    IF @ExistingDaXoa = 1
     BEGIN
-        RAISERROR(N'Mã môn học [%s] đang nằm trong danh sách đã xóa tạm. Vui lòng sử dụng chức năng Phục hồi!', 16, 1, @MaMH);
+        RAISERROR(N'Mã môn học [%s] đang nằm trong danh sách đã xóa tạm. Vui lòng sử dụng chức năng Phục hồi!', 16, 1, @MaMHClean);
         RETURN;
     END
 
@@ -517,7 +572,7 @@ BEGIN
     END
 
     INSERT INTO dbo.MONHOC (MAMH, TENMH, DAXOA)
-    VALUES (@MaMH, @TenMH, 0);
+    VALUES (@MaMHKey, @TenMH, 0);
 END;
 GO
 
@@ -527,16 +582,17 @@ CREATE PROCEDURE dbo.sp_CapNhatMonHoc
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaMH = UPPER(LTRIM(RTRIM(@MaMH)));
-    SET @TenMH = LTRIM(RTRIM(@TenMH));
+    DECLARE @MaMHClean NVARCHAR(5) = UPPER(LTRIM(RTRIM(ISNULL(@MaMH, N''))));
+    DECLARE @MaMHKey NCHAR(5) = CAST(@MaMHClean AS NCHAR(5));
+    SET @TenMH = LTRIM(RTRIM(ISNULL(@TenMH, N'')));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.MONHOC WHERE RTRIM(MAMH) = RTRIM(@MaMH) AND DAXOA = 0)
+    IF NOT EXISTS (SELECT 1 FROM dbo.MONHOC WHERE MAMH = @MaMHKey AND DAXOA = 0)
     BEGIN
-        RAISERROR(N'Không tìm thấy môn học [%s] để cập nhật!', 16, 1, @MaMH);
+        RAISERROR(N'Không tìm thấy môn học [%s] để cập nhật!', 16, 1, @MaMHClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.MONHOC WHERE TENMH = @TenMH AND RTRIM(MAMH) <> RTRIM(@MaMH))
+    IF EXISTS (SELECT 1 FROM dbo.MONHOC WHERE TENMH = @TenMH AND MAMH <> @MaMHKey)
     BEGIN
         RAISERROR(N'Tên môn học [%s] đã bị trùng với môn học khác!', 16, 1, @TenMH);
         RETURN;
@@ -544,7 +600,7 @@ BEGIN
 
     UPDATE dbo.MONHOC
     SET TENMH = @TenMH
-    WHERE RTRIM(MAMH) = RTRIM(@MaMH);
+    WHERE MAMH = @MaMHKey;
 END;
 GO
 
@@ -553,25 +609,26 @@ CREATE PROCEDURE dbo.sp_XoaMonHoc
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaMH = UPPER(LTRIM(RTRIM(@MaMH)));
+    DECLARE @MaMHClean NVARCHAR(5) = UPPER(LTRIM(RTRIM(ISNULL(@MaMH, N''))));
+    DECLARE @MaMHKey NCHAR(5) = CAST(@MaMHClean AS NCHAR(5));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.MONHOC WHERE RTRIM(MAMH) = RTRIM(@MaMH) AND DAXOA = 0)
+    IF NOT EXISTS (SELECT 1 FROM dbo.MONHOC WHERE MAMH = @MaMHKey AND DAXOA = 0)
     BEGIN
-        RAISERROR(N'Môn học [%s] không tồn tại hoặc đã bị xóa!', 16, 1, @MaMH);
+        RAISERROR(N'Môn học [%s] không tồn tại hoặc đã bị xóa!', 16, 1, @MaMHClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.BODE WHERE RTRIM(MAMH) = RTRIM(@MaMH))
-       OR EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE RTRIM(MAMH) = RTRIM(@MaMH))
-       OR EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE RTRIM(MAMH) = RTRIM(@MaMH))
+    IF EXISTS (SELECT 1 FROM dbo.BODE WHERE MAMH = @MaMHKey)
+       OR EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE MAMH = @MaMHKey)
+       OR EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE MAMH = @MaMHKey)
     BEGIN
-        RAISERROR(N'Không thể xóa môn học [%s] vì đã có dữ liệu thi (Bộ đề, Lịch đăng ký hoặc Bảng điểm) tham chiếu!', 16, 1, @MaMH);
+        RAISERROR(N'Không thể xóa môn học [%s] vì đã có dữ liệu thi (Bộ đề, Lịch đăng ký hoặc Bảng điểm) tham chiếu!', 16, 1, @MaMHClean);
         RETURN;
     END
 
     UPDATE dbo.MONHOC
     SET DAXOA = 1
-    WHERE RTRIM(MAMH) = RTRIM(@MaMH);
+    WHERE MAMH = @MaMHKey;
 END;
 GO
 
@@ -580,33 +637,35 @@ CREATE PROCEDURE dbo.sp_PhucHoiMonHoc
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaMH = UPPER(LTRIM(RTRIM(@MaMH)));
+    DECLARE @MaMHClean NVARCHAR(5) = UPPER(LTRIM(RTRIM(ISNULL(@MaMH, N''))));
+    DECLARE @MaMHKey NCHAR(5) = CAST(@MaMHClean AS NCHAR(5));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.MONHOC WHERE RTRIM(MAMH) = RTRIM(@MaMH) AND DAXOA = 1)
+    IF NOT EXISTS (SELECT 1 FROM dbo.MONHOC WHERE MAMH = @MaMHKey AND DAXOA = 1)
     BEGIN
-        RAISERROR(N'Không tìm thấy môn học [%s] trong danh sách chờ phục hồi!', 16, 1, @MaMH);
+        RAISERROR(N'Không tìm thấy môn học [%s] trong danh sách chờ phục hồi!', 16, 1, @MaMHClean);
         RETURN;
     END
 
     UPDATE dbo.MONHOC
     SET DAXOA = 0
-    WHERE RTRIM(MAMH) = RTRIM(@MaMH);
+    WHERE MAMH = @MaMHKey;
 END;
 GO
 
--- 7.3. Stored Procedure Quản lý Lớp
+-- 7.3. Stored Procedure Quản lý Lớp (SARGable Index Seek)
 CREATE PROCEDURE dbo.sp_ThemLop
     @MaLop  NCHAR(8),
     @TenLop NVARCHAR(40)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaLop = UPPER(LTRIM(RTRIM(@MaLop)));
-    SET @TenLop = LTRIM(RTRIM(@TenLop));
+    DECLARE @MaLopClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N''))));
+    DECLARE @MaLopKey NCHAR(8) = CAST(@MaLopClean AS NCHAR(8));
+    SET @TenLop = LTRIM(RTRIM(ISNULL(@TenLop, N'')));
 
-    IF EXISTS (SELECT 1 FROM dbo.LOP WHERE RTRIM(MALOP) = RTRIM(@MaLop))
+    IF EXISTS (SELECT 1 FROM dbo.LOP WHERE MALOP = @MaLopKey)
     BEGIN
-        RAISERROR(N'Mã lớp [%s] đã tồn tại!', 16, 1, @MaLop);
+        RAISERROR(N'Mã lớp [%s] đã tồn tại!', 16, 1, @MaLopClean);
         RETURN;
     END
 
@@ -617,7 +676,7 @@ BEGIN
     END
 
     INSERT INTO dbo.LOP (MALOP, TENLOP)
-    VALUES (@MaLop, @TenLop);
+    VALUES (@MaLopKey, @TenLop);
 END;
 GO
 
@@ -627,16 +686,17 @@ CREATE PROCEDURE dbo.sp_CapNhatLop
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaLop = UPPER(LTRIM(RTRIM(@MaLop)));
-    SET @TenLop = LTRIM(RTRIM(@TenLop));
+    DECLARE @MaLopClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N''))));
+    DECLARE @MaLopKey NCHAR(8) = CAST(@MaLopClean AS NCHAR(8));
+    SET @TenLop = LTRIM(RTRIM(ISNULL(@TenLop, N'')));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.LOP WHERE RTRIM(MALOP) = RTRIM(@MaLop))
+    IF NOT EXISTS (SELECT 1 FROM dbo.LOP WHERE MALOP = @MaLopKey)
     BEGIN
-        RAISERROR(N'Không tìm thấy mã lớp [%s]!', 16, 1, @MaLop);
+        RAISERROR(N'Không tìm thấy mã lớp [%s]!', 16, 1, @MaLopClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.LOP WHERE TENLOP = @TenLop AND RTRIM(MALOP) <> RTRIM(@MaLop))
+    IF EXISTS (SELECT 1 FROM dbo.LOP WHERE TENLOP = @TenLop AND MALOP <> @MaLopKey)
     BEGIN
         RAISERROR(N'Tên lớp [%s] đã bị trùng với lớp khác!', 16, 1, @TenLop);
         RETURN;
@@ -644,7 +704,7 @@ BEGIN
 
     UPDATE dbo.LOP
     SET TENLOP = @TenLop
-    WHERE RTRIM(MALOP) = RTRIM(@MaLop);
+    WHERE MALOP = @MaLopKey;
 END;
 GO
 
@@ -653,27 +713,28 @@ CREATE PROCEDURE dbo.sp_XoaLop
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaLop = UPPER(LTRIM(RTRIM(@MaLop)));
+    DECLARE @MaLopClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N''))));
+    DECLARE @MaLopKey NCHAR(8) = CAST(@MaLopClean AS NCHAR(8));
 
-    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MALOP) = RTRIM(@MaLop) AND DAXOA = 0)
+    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MALOP = @MaLopKey AND DAXOA = 0)
     BEGIN
-        RAISERROR(N'Không thể xóa lớp [%s] vì lớp đang có sinh viên theo học!', 16, 1, @MaLop);
+        RAISERROR(N'Không thể xóa lớp [%s] vì lớp đang có sinh viên theo học!', 16, 1, @MaLopClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE RTRIM(MALOP) = RTRIM(@MaLop))
+    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE MALOP = @MaLopKey)
     BEGIN
-        RAISERROR(N'Không thể xóa lớp [%s] vì lớp đã có lịch đăng ký thi!', 16, 1, @MaLop);
+        RAISERROR(N'Không thể xóa lớp [%s] vì lớp đã có lịch đăng ký thi!', 16, 1, @MaLopClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MALOP) = RTRIM(@MaLop))
+    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MALOP = @MaLopKey)
     BEGIN
-        RAISERROR(N'Không thể xóa lớp [%s] vì còn hồ sơ sinh viên (kể cả sinh viên chờ phục hồi) thuộc lớp này!', 16, 1, @MaLop);
+        RAISERROR(N'Không thể xóa lớp [%s] vì còn hồ sơ sinh viên (kể cả sinh viên chờ phục hồi) thuộc lớp này!', 16, 1, @MaLopClean);
         RETURN;
     END
 
-    DELETE FROM dbo.LOP WHERE RTRIM(MALOP) = RTRIM(@MaLop);
+    DELETE FROM dbo.LOP WHERE MALOP = @MaLopKey;
 END;
 GO
 
@@ -698,7 +759,8 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean AND DAXOA = 0)
+    DECLARE @MaSVKey NCHAR(8) = CAST(@MaSVClean AS NCHAR(8));
+    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MASV = @MaSVKey AND DAXOA = 0)
     BEGIN
         RAISERROR(N'Sinh viên [%s] không tồn tại hoặc đã ngừng hoạt động!', 16, 1, @MaSVClean);
         RETURN;
@@ -755,37 +817,42 @@ CREATE PROCEDURE dbo.sp_ThemSinhVien
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaSV = UPPER(LTRIM(RTRIM(@MaSV)));
-    SET @Ho = LTRIM(RTRIM(@Ho));
-    SET @Ten = LTRIM(RTRIM(@Ten));
-    SET @MaLop = UPPER(LTRIM(RTRIM(@MaLop)));
+    DECLARE @MaSVClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaSV, N''))));
+    DECLARE @MaLopClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N''))));
+    SET @Ho = LTRIM(RTRIM(ISNULL(@Ho, N'')));
+    SET @Ten = LTRIM(RTRIM(ISNULL(@Ten, N'')));
 
-    DECLARE @MaSVClean NVARCHAR(8) = RTRIM(@MaSV);
     IF LEN(@MaSVClean) = 0 OR @MaSVClean LIKE N'%[^A-Z0-9_-]%'
     BEGIN
         RAISERROR(N'Mã sinh viên [%s] không hợp lệ!', 16, 1, @MaSVClean);
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.LOP WHERE RTRIM(MALOP) = RTRIM(@MaLop))
+    DECLARE @MaSVKey NCHAR(8) = CAST(@MaSVClean AS NCHAR(8));
+    DECLARE @MaLopKey NCHAR(8) = CAST(@MaLopClean AS NCHAR(8));
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.LOP WHERE MALOP = @MaLopKey)
     BEGIN
-        RAISERROR(N'Lớp [%s] không tồn tại!', 16, 1, @MaLop);
+        RAISERROR(N'Lớp [%s] không tồn tại!', 16, 1, @MaLopClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean AND DAXOA = 0)
+    DECLARE @SvExistingDaXoa BIT;
+    SELECT @SvExistingDaXoa = DAXOA FROM dbo.SINHVIEN WHERE MASV = @MaSVKey;
+
+    IF @SvExistingDaXoa = 0
     BEGIN
         RAISERROR(N'Mã sinh viên [%s] đã tồn tại!', 16, 1, @MaSVClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean AND DAXOA = 1)
+    IF @SvExistingDaXoa = 1
     BEGIN
         RAISERROR(N'Mã sinh viên [%s] đang nằm trong danh sách đã xóa tạm. Vui lòng sử dụng chức năng Phục hồi!', 16, 1, @MaSVClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = @MaSVClean)
+    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = @MaSVKey)
     BEGIN
         RAISERROR(N'Mã [%s] trùng với mã giáo viên trong hệ thống!', 16, 1, @MaSVClean);
         RETURN;
@@ -793,7 +860,7 @@ BEGIN
 
     BEGIN TRY
         INSERT INTO dbo.SINHVIEN (MASV, HO, TEN, NGAYSINH, DIACHI, MALOP, DAXOA)
-        VALUES (@MaSV, @Ho, @Ten, @NgaySinh, @DiaChi, @MaLop, 0);
+        VALUES (@MaSVKey, @Ho, @Ten, @NgaySinh, @DiaChi, @MaLopKey, 0);
 
         DECLARE @PwdPlain NVARCHAR(128) = CASE
             WHEN @MatKhauMacDinh IS NULL OR LEN(LTRIM(RTRIM(@MatKhauMacDinh))) < 6 OR LEN(@MatKhauMacDinh) = 64
@@ -801,14 +868,14 @@ BEGIN
             ELSE LTRIM(RTRIM(@MatKhauMacDinh))
         END;
 
-        EXEC dbo.sp_CapTaiKhoanSinhVien @MaSV = @MaSV, @MatKhauPlain = @PwdPlain;
+        EXEC dbo.sp_CapTaiKhoanSinhVien @MaSV = @MaSVKey, @MatKhauPlain = @PwdPlain;
     END TRY
     BEGIN CATCH
         DECLARE @ErrMsg NVARCHAR(4000) = ERROR_MESSAGE();
-        IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean)
-           AND NOT EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE RTRIM(MASV) = @MaSVClean)
+        IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MASV = @MaSVKey)
+           AND NOT EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE MASV = @MaSVKey)
         BEGIN
-            DELETE FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean;
+            DELETE FROM dbo.SINHVIEN WHERE MASV = @MaSVKey;
         END
         RAISERROR(@ErrMsg, 16, 1);
     END CATCH
@@ -825,20 +892,22 @@ CREATE PROCEDURE dbo.sp_CapNhatSinhVien
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaSV = UPPER(LTRIM(RTRIM(@MaSV)));
-    SET @Ho = LTRIM(RTRIM(@Ho));
-    SET @Ten = LTRIM(RTRIM(@Ten));
-    SET @MaLop = UPPER(LTRIM(RTRIM(@MaLop)));
+    DECLARE @MaSVClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaSV, N''))));
+    DECLARE @MaLopClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N''))));
+    DECLARE @MaSVKey NCHAR(8) = CAST(@MaSVClean AS NCHAR(8));
+    DECLARE @MaLopKey NCHAR(8) = CAST(@MaLopClean AS NCHAR(8));
+    SET @Ho = LTRIM(RTRIM(ISNULL(@Ho, N'')));
+    SET @Ten = LTRIM(RTRIM(ISNULL(@Ten, N'')));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = RTRIM(@MaSV) AND DAXOA = 0)
+    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MASV = @MaSVKey AND DAXOA = 0)
     BEGIN
-        RAISERROR(N'Không tìm thấy sinh viên [%s]!', 16, 1, @MaSV);
+        RAISERROR(N'Không tìm thấy sinh viên [%s]!', 16, 1, @MaSVClean);
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.LOP WHERE RTRIM(MALOP) = RTRIM(@MaLop))
+    IF NOT EXISTS (SELECT 1 FROM dbo.LOP WHERE MALOP = @MaLopKey)
     BEGIN
-        RAISERROR(N'Lớp chuyển đến [%s] không tồn tại!', 16, 1, @MaLop);
+        RAISERROR(N'Lớp chuyển đến [%s] không tồn tại!', 16, 1, @MaLopClean);
         RETURN;
     END
 
@@ -847,8 +916,8 @@ BEGIN
         TEN = @Ten,
         NGAYSINH = @NgaySinh,
         DIACHI = @DiaChi,
-        MALOP = @MaLop
-    WHERE RTRIM(MASV) = RTRIM(@MaSV);
+        MALOP = @MaLopKey
+    WHERE MASV = @MaSVKey;
 END;
 GO
 
@@ -865,13 +934,15 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean AND DAXOA = 0)
+    DECLARE @MaSVKey NCHAR(8) = CAST(@MaSVClean AS NCHAR(8));
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MASV = @MaSVKey AND DAXOA = 0)
     BEGIN
         RAISERROR(N'Sinh viên [%s] không tồn tại hoặc đã bị xóa!', 16, 1, @MaSVClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE RTRIM(MASV) = @MaSVClean)
+    IF EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE MASV = @MaSVKey)
     BEGIN
         RAISERROR(N'Không thể xóa sinh viên [%s] vì sinh viên đã có kết quả điểm thi!', 16, 1, @MaSVClean);
         RETURN;
@@ -879,7 +950,7 @@ BEGIN
 
     UPDATE dbo.SINHVIEN
     SET DAXOA = 1
-    WHERE RTRIM(MASV) = @MaSVClean;
+    WHERE MASV = @MaSVKey;
 
     IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 0)
     BEGIN
@@ -902,7 +973,9 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean AND DAXOA = 1)
+    DECLARE @MaSVKey NCHAR(8) = CAST(@MaSVClean AS NCHAR(8));
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MASV = @MaSVKey AND DAXOA = 1)
     BEGIN
         RAISERROR(N'Không tìm thấy sinh viên [%s] trong danh sách chờ phục hồi!', 16, 1, @MaSVClean);
         RETURN;
@@ -910,7 +983,7 @@ BEGIN
 
     UPDATE dbo.SINHVIEN
     SET DAXOA = 0
-    WHERE RTRIM(MASV) = @MaSVClean;
+    WHERE MASV = @MaSVKey;
 
     IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 1)
     BEGIN
@@ -930,7 +1003,9 @@ BEGIN
     IF LEN(@MaSVClean) = 0 OR @MaSVClean LIKE N'%[^A-Z0-9_-]%'
         RETURN;
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE RTRIM(MASV) = @MaSVClean)
+    DECLARE @MaSVKey NCHAR(8) = CAST(@MaSVClean AS NCHAR(8));
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE MASV = @MaSVKey)
     BEGIN
         IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S')
         BEGIN
@@ -944,12 +1019,12 @@ BEGIN
             BEGIN TRY EXEC sys.sp_executesql @SqlDropLogin; END TRY BEGIN CATCH END CATCH
         END
 
-        DELETE FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @MaSVClean;
+        DELETE FROM dbo.SINHVIEN WHERE MASV = @MaSVKey;
     END
 END;
 GO
 
--- 7.5. Stored Procedure Quản lý Giáo Viên
+-- 7.5. Stored Procedure Quản lý Giáo Viên (SARGable Index Seek)
 CREATE PROCEDURE dbo.sp_ThemGiaoVien
     @MaGV   NCHAR(8),
     @Ho     NVARCHAR(40),
@@ -959,18 +1034,19 @@ CREATE PROCEDURE dbo.sp_ThemGiaoVien
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaGV = UPPER(LTRIM(RTRIM(@MaGV)));
-    SET @Ho = LTRIM(RTRIM(@Ho));
-    SET @Ten = LTRIM(RTRIM(@Ten));
+    DECLARE @MaGVClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaGV, N''))));
+    DECLARE @MaGVKey NCHAR(8) = CAST(@MaGVClean AS NCHAR(8));
+    SET @Ho = LTRIM(RTRIM(ISNULL(@Ho, N'')));
+    SET @Ten = LTRIM(RTRIM(ISNULL(@Ten, N'')));
 
-    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = RTRIM(@MaGV))
+    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = @MaGVKey)
     BEGIN
-        RAISERROR(N'Mã giáo viên [%s] đã tồn tại!', 16, 1, @MaGV);
+        RAISERROR(N'Mã giáo viên [%s] đã tồn tại!', 16, 1, @MaGVClean);
         RETURN;
     END
 
     INSERT INTO dbo.GIAOVIEN (MAGV, HO, TEN, SODTLL, DIACHI)
-    VALUES (@MaGV, @Ho, @Ten, @SoDTLL, @DiaChi);
+    VALUES (@MaGVKey, @Ho, @Ten, @SoDTLL, @DiaChi);
 END;
 GO
 
@@ -983,13 +1059,14 @@ CREATE PROCEDURE dbo.sp_CapNhatGiaoVien
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET @MaGV = UPPER(LTRIM(RTRIM(@MaGV)));
-    SET @Ho = LTRIM(RTRIM(@Ho));
-    SET @Ten = LTRIM(RTRIM(@Ten));
+    DECLARE @MaGVClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaGV, N''))));
+    DECLARE @MaGVKey NCHAR(8) = CAST(@MaGVClean AS NCHAR(8));
+    SET @Ho = LTRIM(RTRIM(ISNULL(@Ho, N'')));
+    SET @Ten = LTRIM(RTRIM(ISNULL(@Ten, N'')));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = RTRIM(@MaGV))
+    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = @MaGVKey)
     BEGIN
-        RAISERROR(N'Không tìm thấy mã giáo viên [%s]!', 16, 1, @MaGV);
+        RAISERROR(N'Không tìm thấy mã giáo viên [%s]!', 16, 1, @MaGVClean);
         RETURN;
     END
 
@@ -998,7 +1075,7 @@ BEGIN
         TEN = @Ten,
         SODTLL = @SoDTLL,
         DIACHI = @DiaChi
-    WHERE RTRIM(MAGV) = RTRIM(@MaGV);
+    WHERE MAGV = @MaGVKey;
 END;
 GO
 
@@ -1015,19 +1092,21 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = @MaGVClean)
+    DECLARE @MaGVKey NCHAR(8) = CAST(@MaGVClean AS NCHAR(8));
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = @MaGVKey)
     BEGIN
         RAISERROR(N'Không tìm thấy mã giáo viên [%s]!', 16, 1, @MaGVClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.BODE WHERE RTRIM(MAGV) = @MaGVClean)
+    IF EXISTS (SELECT 1 FROM dbo.BODE WHERE MAGV = @MaGVKey)
     BEGIN
         RAISERROR(N'Không thể xóa giáo viên [%s] vì giáo viên đã biên soạn câu hỏi trong Bộ đề!', 16, 1, @MaGVClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE RTRIM(MAGV) = @MaGVClean)
+    IF EXISTS (SELECT 1 FROM dbo.GIAOVIEN_DANGKY WHERE MAGV = @MaGVKey)
     BEGIN
         RAISERROR(N'Không thể xóa giáo viên [%s] vì giáo viên đã có lịch đăng ký thi!', 16, 1, @MaGVClean);
         RETURN;
@@ -1051,7 +1130,7 @@ BEGIN
         EXEC sys.sp_executesql @SqlDropLogin;
     END
 
-    DELETE FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = @MaGVClean;
+    DELETE FROM dbo.GIAOVIEN WHERE MAGV = @MaGVKey;
 END;
 GO
 
@@ -1145,13 +1224,15 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = @MaGVClean)
+    DECLARE @MaGVKey NCHAR(8) = CAST(@MaGVClean AS NCHAR(8));
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = @MaGVKey)
     BEGIN
         RAISERROR(N'Mã giáo viên [%s] không tồn tại trong bảng GIAOVIEN!', 16, 1, @MaGVClean);
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE RTRIM(MASV) = @LoginName)
+    IF EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MASV = @MaGVKey)
     BEGIN
         RAISERROR(N'Mã [%s] đang trùng với mã sinh viên trong hệ thống!', 16, 1, @LoginName);
         RETURN;
@@ -1236,7 +1317,7 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = @MaGVClean)
+    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = CAST(@MaGVClean AS NCHAR(8)))
     BEGIN
         RAISERROR(N'Mã giáo viên [%s] không tồn tại trong bảng GIAOVIEN!', 16, 1, @MaGVClean);
         RETURN;
@@ -1313,7 +1394,7 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = @MaGVClean)
+    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = CAST(@MaGVClean AS NCHAR(8)))
     BEGIN
         RAISERROR(N'Mã giáo viên [%s] không tồn tại trong bảng GIAOVIEN!', 16, 1, @MaGVClean);
         RETURN;
@@ -1383,7 +1464,7 @@ BEGIN
 
     DECLARE @CurrentLogin NVARCHAR(128) = LTRIM(RTRIM(SUSER_SNAME()));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE RTRIM(MAGV) = UPPER(@CurrentLogin))
+    IF NOT EXISTS (SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV = CAST(UPPER(@CurrentLogin) AS NCHAR(8)))
     BEGIN
         RAISERROR(N'Tài khoản đăng nhập hiện tại [%s] không khớp với hồ sơ giáo viên!', 16, 1, @CurrentLogin);
         RETURN;
@@ -1610,13 +1691,13 @@ BEGIN
 END;
 GO
 
--- 7.9. Stored Procedure dành cho Sinh viên xem Lịch thi & Kết quả cá nhân
+-- 7.9. Stored Procedure dành cho Sinh viên xem Lịch thi & Kết quả cá nhân (Chọn/chiếu trước, phép kết sau)
 CREATE PROCEDURE dbo.sp_LayLichThiSinhVien
     @MaLop  NCHAR(8)
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @MaLopClean NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N''))));
+    DECLARE @MaLopKey NCHAR(8) = CAST(UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N'')))) AS NCHAR(8));
 
     SELECT
         RTRIM(dk.MAMH) AS [Mã MH],
@@ -1626,10 +1707,16 @@ BEGIN
         dk.SOCAUTHI AS [Số câu],
         dk.THOIGIAN AS [Thời gian (phút)],
         dk.NGAYTHI AS [Ngày thi]
-    FROM dbo.GIAOVIEN_DANGKY dk
-    INNER JOIN dbo.MONHOC mh ON dk.MAMH = mh.MAMH
-    WHERE RTRIM(dk.MALOP) = @MaLopClean
-      AND mh.DAXOA = 0
+    FROM (
+        SELECT MAMH, LAN, TRINHDO, SOCAUTHI, THOIGIAN, NGAYTHI
+        FROM dbo.GIAOVIEN_DANGKY
+        WHERE MALOP = @MaLopKey
+    ) dk
+    INNER JOIN (
+        SELECT MAMH, TENMH
+        FROM dbo.MONHOC
+        WHERE DAXOA = 0
+    ) mh ON dk.MAMH = mh.MAMH
     ORDER BY dk.NGAYTHI DESC;
 END;
 GO
@@ -1648,6 +1735,8 @@ BEGIN
         SET @TargetMaSV = @CallerLogin;
     END
 
+    DECLARE @TargetKey NCHAR(8) = CAST(@TargetMaSV AS NCHAR(8));
+
     SELECT
         RTRIM(bd.MAMH) AS [Mã MH],
         mh.TENMH AS [Tên môn học],
@@ -1655,14 +1744,20 @@ BEGIN
         bd.NGAYTHI AS [Ngày thi],
         bd.DIEM AS [Điểm số],
         bd.BAITHI AS [Chi tiết bài làm]
-    FROM dbo.BANGDIEM bd
-    INNER JOIN dbo.MONHOC mh ON bd.MAMH = mh.MAMH
-    WHERE RTRIM(bd.MASV) = @TargetMaSV
+    FROM (
+        SELECT MAMH, LAN, NGAYTHI, DIEM, BAITHI
+        FROM dbo.BANGDIEM
+        WHERE MASV = @TargetKey
+    ) bd
+    INNER JOIN (
+        SELECT MAMH, TENMH
+        FROM dbo.MONHOC
+    ) mh ON bd.MAMH = mh.MAMH
     ORDER BY bd.NGAYTHI DESC;
 END;
 GO
 
--- 7.10. Stored Procedure cho Mục 7b (Xem kết quả - In lại các câu đã thi) & Mục 8 (Bảng điểm môn học)
+-- 7.10. Stored Procedure cho Mục 7b (Xem kết quả) & Mục 8 (Bảng điểm môn học - Tối ưu chuẩn học thuật)
 CREATE PROCEDURE dbo.sp_LayDanhSachBaiThiDaCo
     @MaLop  NCHAR(8) = NULL,
     @MaSV   NCHAR(8) = NULL,
@@ -1684,6 +1779,11 @@ BEGIN
         SET @FilterMaSV = @CallerLogin;
     END
 
+    DECLARE @MaLopKey NCHAR(8) = CASE WHEN @FilterMaLop IS NULL THEN NULL ELSE CAST(@FilterMaLop AS NCHAR(8)) END;
+    DECLARE @MaSVKey  NCHAR(8) = CASE WHEN @FilterMaSV  IS NULL THEN NULL ELSE CAST(@FilterMaSV  AS NCHAR(8)) END;
+    DECLARE @MaMHKey  NCHAR(5) = CASE WHEN @FilterMaMH  IS NULL THEN NULL ELSE CAST(@FilterMaMH  AS NCHAR(5)) END;
+
+    -- Chọn/chiếu trước trên từng bảng với điều kiện SARGable, phép kết thực hiện sau
     SELECT
         RTRIM(bd.MASV) AS MASV,
         (sv.HO + N' ' + sv.TEN) AS HOTEN,
@@ -1697,15 +1797,34 @@ BEGIN
         bd.DIEM,
         ISNULL(dk.SOCAUTHI, 10) AS SOCAUTHI,
         (RTRIM(bd.MASV) + N' - ' + sv.HO + N' ' + sv.TEN + N' | ' + RTRIM(bd.MAMH) + N' (Lần ' + CONVERT(NVARCHAR(5), bd.LAN) + N') - Điểm: ' + CONVERT(NVARCHAR(10), CAST(ROUND(bd.DIEM, 1) AS DECIMAL(4,1)))) AS HIENTHI_PHIEU
-    FROM dbo.BANGDIEM bd
-    INNER JOIN dbo.SINHVIEN sv ON bd.MASV = sv.MASV
-    INNER JOIN dbo.LOP l ON sv.MALOP = l.MALOP
-    INNER JOIN dbo.MONHOC mh ON bd.MAMH = mh.MAMH
-    LEFT JOIN dbo.GIAOVIEN_DANGKY dk
-        ON dk.MALOP = sv.MALOP AND dk.MAMH = bd.MAMH AND dk.LAN = bd.LAN
-    WHERE (@FilterMaLop IS NULL OR RTRIM(sv.MALOP) = @FilterMaLop)
-      AND (@FilterMaSV IS NULL OR RTRIM(bd.MASV) = @FilterMaSV)
-      AND (@FilterMaMH IS NULL OR RTRIM(bd.MAMH) = @FilterMaMH)
+    FROM (
+        SELECT MASV, MAMH, LAN, NGAYTHI, DIEM
+        FROM dbo.BANGDIEM
+        WHERE (@MaSVKey IS NULL OR MASV = @MaSVKey)
+          AND (@MaMHKey IS NULL OR MAMH = @MaMHKey)
+    ) bd
+    INNER JOIN (
+        SELECT MASV, HO, TEN, MALOP
+        FROM dbo.SINHVIEN
+        WHERE (@MaSVKey IS NULL OR MASV = @MaSVKey)
+          AND (@MaLopKey IS NULL OR MALOP = @MaLopKey)
+    ) sv ON bd.MASV = sv.MASV
+    INNER JOIN (
+        SELECT MALOP, TENLOP
+        FROM dbo.LOP
+        WHERE (@MaLopKey IS NULL OR MALOP = @MaLopKey)
+    ) l ON sv.MALOP = l.MALOP
+    INNER JOIN (
+        SELECT MAMH, TENMH
+        FROM dbo.MONHOC
+        WHERE (@MaMHKey IS NULL OR MAMH = @MaMHKey)
+    ) mh ON bd.MAMH = mh.MAMH
+    LEFT JOIN (
+        SELECT MALOP, MAMH, LAN, TRINHDO, SOCAUTHI
+        FROM dbo.GIAOVIEN_DANGKY
+        WHERE (@MaLopKey IS NULL OR MALOP = @MaLopKey)
+          AND (@MaMHKey IS NULL OR MAMH = @MaMHKey)
+    ) dk ON dk.MALOP = sv.MALOP AND dk.MAMH = bd.MAMH AND dk.LAN = bd.LAN
     ORDER BY bd.NGAYTHI DESC, bd.MASV ASC, bd.MAMH ASC, bd.LAN ASC;
 END;
 GO
@@ -1734,31 +1853,46 @@ BEGIN
         END
     END
 
+    DECLARE @MaSVKey NCHAR(8) = CAST(@CleanMaSV AS NCHAR(8));
+    DECLARE @MaMHKey NCHAR(5) = CAST(@CleanMaMH AS NCHAR(5));
+    DECLARE @NgayThi DATETIME, @Diem FLOAT;
+
+    -- Khử phép kết 5 bảng: mỗi bảng truy xuất đúng 1 dòng bằng Clustered Index Seek trên khóa chính
+    SELECT @NgayThi = NGAYTHI, @Diem = DIEM
+    FROM dbo.BANGDIEM
+    WHERE MASV = @MaSVKey AND MAMH = @MaMHKey AND LAN = @Lan;
+
+    IF @Diem IS NULL
+        RETURN;
+
+    DECLARE @Ho NVARCHAR(40), @Ten NVARCHAR(10), @NgaySinh DATETIME, @MaLopKey NCHAR(8);
+    SELECT @Ho = HO, @Ten = TEN, @NgaySinh = NGAYSINH, @MaLopKey = MALOP
+    FROM dbo.SINHVIEN
+    WHERE MASV = @MaSVKey;
+
+    DECLARE @TenLop NVARCHAR(40), @TenMH NVARCHAR(40), @TrinhDo NCHAR(1), @SoCauThi SMALLINT, @ThoiGian SMALLINT;
+    SELECT @TenLop = TENLOP FROM dbo.LOP WHERE MALOP = @MaLopKey;
+    SELECT @TenMH = TENMH FROM dbo.MONHOC WHERE MAMH = @MaMHKey;
+    SELECT @TrinhDo = TRINHDO, @SoCauThi = SOCAUTHI, @ThoiGian = THOIGIAN
+    FROM dbo.GIAOVIEN_DANGKY
+    WHERE MALOP = @MaLopKey AND MAMH = @MaMHKey AND LAN = @Lan;
+
     SELECT
-        RTRIM(l.MALOP) AS MALOP,
-        l.TENLOP,
-        RTRIM(sv.MASV) AS MASV,
-        sv.HO,
-        sv.TEN,
-        (sv.HO + N' ' + sv.TEN) AS HOTEN,
-        sv.NGAYSINH,
-        RTRIM(mh.MAMH) AS MAMH,
-        mh.TENMH,
-        ISNULL(RTRIM(dk.TRINHDO), N'A') AS TRINHDO,
-        bd.NGAYTHI,
-        bd.LAN,
-        ISNULL(dk.SOCAUTHI, 10) AS SOCAUTHI,
-        ISNULL(dk.THOIGIAN, 15) AS THOIGIAN,
-        bd.DIEM
-    FROM dbo.BANGDIEM bd
-    INNER JOIN dbo.SINHVIEN sv ON bd.MASV = sv.MASV
-    INNER JOIN dbo.LOP l ON sv.MALOP = l.MALOP
-    INNER JOIN dbo.MONHOC mh ON bd.MAMH = mh.MAMH
-    LEFT JOIN dbo.GIAOVIEN_DANGKY dk
-        ON dk.MALOP = sv.MALOP AND dk.MAMH = bd.MAMH AND dk.LAN = bd.LAN
-    WHERE RTRIM(bd.MASV) = @CleanMaSV
-      AND RTRIM(bd.MAMH) = @CleanMaMH
-      AND bd.LAN = @Lan;
+        RTRIM(@MaLopKey) AS MALOP,
+        @TenLop AS TENLOP,
+        RTRIM(@MaSVKey) AS MASV,
+        @Ho AS HO,
+        @Ten AS TEN,
+        (@Ho + N' ' + @Ten) AS HOTEN,
+        @NgaySinh AS NGAYSINH,
+        RTRIM(@MaMHKey) AS MAMH,
+        @TenMH AS TENMH,
+        ISNULL(RTRIM(@TrinhDo), N'A') AS TRINHDO,
+        @NgayThi AS NGAYTHI,
+        @Lan AS LAN,
+        ISNULL(@SoCauThi, 10) AS SOCAUTHI,
+        ISNULL(@ThoiGian, 15) AS THOIGIAN,
+        @Diem AS DIEM;
 END;
 GO
 
@@ -1786,11 +1920,15 @@ BEGIN
         END
     END
 
+    DECLARE @MaSVKey NCHAR(8) = CAST(@CleanMaSV AS NCHAR(8));
+    DECLARE @MaMHKey NCHAR(5) = CAST(@CleanMaMH AS NCHAR(5));
     DECLARE @BaiThi NVARCHAR(MAX);
+
+    -- Clustered Index Seek trực tiếp trên khóa chính (MASV, MAMH, LAN)
     SELECT @BaiThi = BAITHI
     FROM dbo.BANGDIEM
-    WHERE RTRIM(MASV) = @CleanMaSV
-      AND RTRIM(MAMH) = @CleanMaMH
+    WHERE MASV = @MaSVKey
+      AND MAMH = @MaMHKey
       AND LAN = @Lan;
 
     IF @BaiThi IS NULL
@@ -1799,48 +1937,11 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @Parsed TABLE (
-        STT     INT IDENTITY(1,1) PRIMARY KEY,
-        CAUHOI  INT,
-        DA_CHON NVARCHAR(10)
-    );
-
-    DECLARE @Work NVARCHAR(MAX) = LTRIM(RTRIM(@BaiThi));
-    DECLARE @SemiPos INT;
-    DECLARE @ColonPos INT;
-    DECLARE @Token NVARCHAR(100);
-    DECLARE @CauStr NVARCHAR(20);
-    DECLARE @ChonStr NVARCHAR(10);
-
-    WHILE LEN(@Work) > 0
-    BEGIN
-        SET @SemiPos = CHARINDEX(N';', @Work);
-        IF @SemiPos > 0
-        BEGIN
-            SET @Token = LTRIM(RTRIM(LEFT(@Work, @SemiPos - 1)));
-            SET @Work = LTRIM(RTRIM(SUBSTRING(@Work, @SemiPos + 1, LEN(@Work))));
-        END
-        ELSE
-        BEGIN
-            SET @Token = LTRIM(RTRIM(@Work));
-            SET @Work = N'';
-        END
-
-        SET @ColonPos = CHARINDEX(N':', @Token);
-        IF @ColonPos > 1
-        BEGIN
-            SET @CauStr = LTRIM(RTRIM(LEFT(@Token, @ColonPos - 1)));
-            SET @ChonStr = UPPER(LTRIM(RTRIM(SUBSTRING(@Token, @ColonPos + 1, 10))));
-            IF TRY_CAST(@CauStr AS INT) IS NOT NULL
-            BEGIN
-                INSERT INTO @Parsed (CAUHOI, DA_CHON)
-                VALUES (TRY_CAST(@CauStr AS INT), @ChonStr);
-            END
-        END
-    END
+    -- Thay vòng lặp WHILE chèn từng dòng bằng truy vấn tập hợp (OPENJSON giữ nguyên thứ tự phần tử)
+    DECLARE @JsonArray NVARCHAR(MAX) = N'["' + REPLACE(STRING_ESCAPE(LTRIM(RTRIM(@BaiThi)), N'json'), N';', N'","') + N'"]';
 
     SELECT
-        p.STT AS [STT],
+        ROW_NUMBER() OVER (ORDER BY p.ORD ASC) AS [STT],
         b.CAUHOI AS [CAUHOI],
         RTRIM(b.TRINHDO) AS [TRINHDO],
         b.NOIDUNG AS [NOIDUNG],
@@ -1853,15 +1954,33 @@ BEGIN
         ISNULL(NULLIF(p.DA_CHON, N''), N'(Bỏ trống)') AS [DA_CHON],
         RTRIM(b.DAP_AN) AS [DAP_AN],
         CASE
-            WHEN UPPER(RTRIM(p.DA_CHON)) = UPPER(RTRIM(b.DAP_AN)) THEN N'Đúng'
+            WHEN p.DA_CHON = RTRIM(b.DAP_AN) THEN N'Đúng'
             ELSE N'Sai'
         END AS [KET_QUA]
-    FROM @Parsed p
-    INNER JOIN dbo.BODE b ON b.CAUHOI = p.CAUHOI
-    ORDER BY p.STT ASC;
+    FROM (
+        SELECT
+            CAST(j.[key] AS INT) AS ORD,
+            TRY_CAST(LTRIM(RTRIM(LEFT(j.[value], CHARINDEX(N':', j.[value]) - 1))) AS INT) AS CAUHOI,
+            UPPER(LTRIM(RTRIM(SUBSTRING(j.[value], CHARINDEX(N':', j.[value]) + 1, 10)))) AS DA_CHON
+        FROM OPENJSON(@JsonArray) j
+        WHERE CHARINDEX(N':', j.[value]) > 1
+    ) p
+    INNER JOIN (
+        SELECT CAUHOI, TRINHDO, NOIDUNG, A, B, C, D, DAP_AN
+        FROM dbo.BODE
+    ) b ON b.CAUHOI = p.CAUHOI
+    WHERE p.CAUHOI IS NOT NULL
+    ORDER BY p.ORD ASC;
 END;
 GO
 
+/*------------------------------------------------------------------------------
+  sp_BaoCaoBangDiemMonHoc — Tối ưu hóa theo đúng phương pháp:
+    1. Khử 3 phép kết (LOP, MONHOC, GIAOVIEN_DANGKY) vì TENLOP, TENMH, TRINHDO
+       và NGAYTHI đăng ký là hằng số trên toàn bộ báo cáo của (@MaLop, @MaMH, @Lan).
+    2. Dùng phép chọn/chiếu trước, phép kết sau giữa SINHVIEN và BANGDIEM.
+    3. Chỉ định tường minh WITH (INDEX = ...) khớp đúng thứ tự cột lọc SARGable.
+------------------------------------------------------------------------------*/
 CREATE PROCEDURE dbo.sp_BaoCaoBangDiemMonHoc
     @MaLop  NCHAR(8),
     @MaMH   NCHAR(5),
@@ -1881,19 +2000,33 @@ BEGIN
 
     DECLARE @CleanMaLop NVARCHAR(8) = UPPER(LTRIM(RTRIM(ISNULL(@MaLop, N''))));
     DECLARE @CleanMaMH  NVARCHAR(5) = UPPER(LTRIM(RTRIM(ISNULL(@MaMH, N''))));
+    DECLARE @MaLopKey   NCHAR(8)    = CAST(@CleanMaLop AS NCHAR(8));
+    DECLARE @MaMHKey    NCHAR(5)    = CAST(@CleanMaMH  AS NCHAR(5));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.LOP WHERE RTRIM(MALOP) = @CleanMaLop)
+    -- Khử 3 phép kết: truy vấn hằng số 1 lần bằng Clustered Index Seek trên khóa chính
+    DECLARE @TenLop NVARCHAR(40), @TenMH NVARCHAR(40), @TrinhDo NCHAR(1), @NgayThiDK DATETIME;
+
+    SELECT @TenLop = TENLOP FROM dbo.LOP WHERE MALOP = @MaLopKey;
+    IF @TenLop IS NULL
     BEGIN
         RAISERROR(N'Mã lớp [%s] không tồn tại!', 16, 1, @CleanMaLop);
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.MONHOC WHERE RTRIM(MAMH) = @CleanMaMH AND DAXOA = 0)
+    SELECT @TenMH = TENMH FROM dbo.MONHOC WHERE MAMH = @MaMHKey AND DAXOA = 0;
+    IF @TenMH IS NULL
     BEGIN
         RAISERROR(N'Mã môn học [%s] không tồn tại!', 16, 1, @CleanMaMH);
         RETURN;
     END
 
+    SELECT @TrinhDo = TRINHDO, @NgayThiDK = NGAYTHI
+    FROM dbo.GIAOVIEN_DANGKY
+    WHERE MALOP = @MaLopKey AND MAMH = @MaMHKey AND LAN = @Lan;
+
+    DECLARE @TrinhDoClean NVARCHAR(1) = ISNULL(NULLIF(RTRIM(@TrinhDo), N''), N'A');
+
+    -- Chọn/chiếu trước với WITH (INDEX = ...), phép kết thực hiện sau
     SELECT
         ROW_NUMBER() OVER (ORDER BY sv.TEN ASC, sv.HO ASC, sv.MASV ASC) AS [STT],
         RTRIM(sv.MASV) AS [MASV],
@@ -1901,7 +2034,7 @@ BEGIN
         sv.TEN AS [TEN],
         (sv.HO + N' ' + sv.TEN) AS [HOTEN],
         sv.NGAYSINH AS [NGAYSINH],
-        ISNULL(bd.NGAYTHI, dk.NGAYTHI) AS [NGAYTHI],
+        ISNULL(bd.NGAYTHI, @NgayThiDK) AS [NGAYTHI],
         CASE WHEN bd.DIEM IS NOT NULL THEN 1 ELSE 0 END AS [CO_DIEM],
         bd.DIEM AS [DIEM],
         CASE
@@ -1927,19 +2060,19 @@ BEGIN
             WHEN bd.DIEM >= 5.0 THEN N'Đạt'
             ELSE N'Không đạt'
         END AS [GHI_CHU],
-        l.TENLOP AS [TENLOP],
-        mh.TENMH AS [TENMH],
-        ISNULL(RTRIM(dk.TRINHDO), N'A') AS [TRINHDO]
-    FROM dbo.SINHVIEN sv
-    INNER JOIN dbo.LOP l ON sv.MALOP = l.MALOP
-    CROSS JOIN dbo.MONHOC mh
-    LEFT JOIN dbo.BANGDIEM bd
-        ON bd.MASV = sv.MASV AND RTRIM(bd.MAMH) = @CleanMaMH AND bd.LAN = @Lan
-    LEFT JOIN dbo.GIAOVIEN_DANGKY dk
-        ON dk.MALOP = sv.MALOP AND RTRIM(dk.MAMH) = @CleanMaMH AND dk.LAN = @Lan
-    WHERE RTRIM(sv.MALOP) = @CleanMaLop
-      AND sv.DAXOA = 0
-      AND RTRIM(mh.MAMH) = @CleanMaMH
+        @TenLop AS [TENLOP],
+        @TenMH AS [TENMH],
+        @TrinhDoClean AS [TRINHDO]
+    FROM (
+        SELECT MASV, HO, TEN, NGAYSINH
+        FROM dbo.SINHVIEN WITH (INDEX = IX_SinhVien_MaLop_DaXoa)
+        WHERE MALOP = @MaLopKey AND DAXOA = 0
+    ) sv
+    LEFT JOIN (
+        SELECT MASV, NGAYTHI, DIEM
+        FROM dbo.BANGDIEM WITH (INDEX = IX_BangDiem_MaMH_Lan)
+        WHERE MAMH = @MaMHKey AND LAN = @Lan
+    ) bd ON sv.MASV = bd.MASV
     ORDER BY sv.TEN ASC, sv.HO ASC, sv.MASV ASC;
 END;
 GO
