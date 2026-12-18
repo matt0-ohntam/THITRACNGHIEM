@@ -232,7 +232,7 @@ namespace TRAC_NGHIEM.Forms
             // 3. Bảng chi tiết các câu hỏi đã thi
             grpChiTietCauHoi = new GroupBox
             {
-                Text = "Danh sách các câu hỏi đã thi && Đáp án đối chiếu (Bảng BODE + BANGDIEM.BAITHI)",
+                Text = "Danh sách các câu hỏi đã thi && Đáp án đối chiếu",
                 Dock = DockStyle.Fill,
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),

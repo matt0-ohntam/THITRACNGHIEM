@@ -968,11 +968,11 @@ BEGIN
             RETURN;
         END
 
-        IF OBJECT_ID(N'dbo.N2_PhienThi', N'U') IS NOT NULL
+        IF OBJECT_ID(N'dbo.PHIENTHI', N'U') IS NOT NULL
         BEGIN
             DECLARE @HasPhienCapNhat BIT = 0;
             EXEC sys.sp_executesql
-                N'IF EXISTS (SELECT 1 FROM dbo.N2_PhienThi WHERE MASV = @pMaSV) SET @pOut = 1;',
+                N'IF EXISTS (SELECT 1 FROM dbo.PHIENTHI WHERE MASV = @pMaSV) SET @pOut = 1;',
                 N'@pMaSV NCHAR(8), @pOut BIT OUTPUT',
                 @pMaSV = @MaSVKey,
                 @pOut = @HasPhienCapNhat OUTPUT;
@@ -1022,11 +1022,11 @@ BEGIN
         RETURN;
     END
 
-    IF OBJECT_ID(N'dbo.N2_PhienThi', N'U') IS NOT NULL
+    IF OBJECT_ID(N'dbo.PHIENTHI', N'U') IS NOT NULL
     BEGIN
         DECLARE @HasPhienXoa BIT = 0;
         EXEC sys.sp_executesql
-            N'IF EXISTS (SELECT 1 FROM dbo.N2_PhienThi WHERE MASV = @pMaSV) SET @pOut = 1;',
+            N'IF EXISTS (SELECT 1 FROM dbo.PHIENTHI WHERE MASV = @pMaSV) SET @pOut = 1;',
             N'@pMaSV NCHAR(8), @pOut BIT OUTPUT',
             @pMaSV = @MaSVKey,
             @pOut = @HasPhienXoa OUTPUT;

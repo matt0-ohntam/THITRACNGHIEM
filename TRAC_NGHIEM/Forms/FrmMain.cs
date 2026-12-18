@@ -121,14 +121,14 @@ namespace TRAC_NGHIEM.Forms
             btnMonHoc = CreateSidebarButton("  1. Quản lý Môn học");
             btnLopSinhVien = CreateSidebarButton("  2. Quản lý Lớp & Sinh viên");
             btnGiaoVien = CreateSidebarButton("  3. Quản lý Giáo viên");
-            btnTaoTaiKhoan = CreateSidebarButton("  4. Quản lý TK Giảng viên");
-            btnDoiMatKhau = CreateSidebarButton("  5. Đổi mật khẩu SQL Login");
-            btnBackupRestore = CreateSidebarButton("  6. Backup & Restore CSDL");
-            btnXemKetQua = CreateSidebarButton("  7b. Xem kết quả bài thi");
-            btnBangDiemMonHoc = CreateSidebarButton("  8. Bảng điểm môn học");
-            btnBoDe = CreateSidebarButton("  N2.1. Nhập đề");
-            btnDangKyThi = CreateSidebarButton("  N2.2. Chuẩn bị thi");
-            btnThi = CreateSidebarButton("  N2.3. Thi trắc nghiệm");
+            btnBoDe = CreateSidebarButton("  4. Nhập đề thi");
+            btnDangKyThi = CreateSidebarButton("  5. Chuẩn bị thi");
+            btnThi = CreateSidebarButton("  1. Thi trắc nghiệm");
+            btnXemKetQua = CreateSidebarButton("  6. Xem kết quả bài thi");
+            btnBangDiemMonHoc = CreateSidebarButton("  7. Bảng điểm môn học");
+            btnTaoTaiKhoan = CreateSidebarButton("  8. Quản lý TK Giảng viên");
+            btnDoiMatKhau = CreateSidebarButton("  9. Đổi mật khẩu SQL Login");
+            btnBackupRestore = CreateSidebarButton("  10. Backup & Restore CSDL");
 
             Panel pnlSidebarMenu = new Panel
             {
@@ -141,8 +141,8 @@ namespace TRAC_NGHIEM.Forms
             Button[] menuOrder = new Button[]
             {
                 btnTrangChu, btnMonHoc, btnLopSinhVien, btnGiaoVien,
-                btnTaoTaiKhoan, btnDoiMatKhau, btnBackupRestore,
-                btnXemKetQua, btnBangDiemMonHoc, btnBoDe, btnDangKyThi, btnThi
+                btnBoDe, btnDangKyThi, btnThi, btnXemKetQua,
+                btnBangDiemMonHoc, btnTaoTaiKhoan, btnDoiMatKhau, btnBackupRestore
             };
             for (int i = menuOrder.Length - 1; i >= 0; i--)
             {
@@ -237,11 +237,11 @@ namespace TRAC_NGHIEM.Forms
             btnTaoTaiKhoan.Click += (s, e) => NavigateToModule(btnTaoTaiKhoan, "QUẢN LÝ TÀI KHOẢN GIẢNG VIÊN (SQL LOGIN)");
             btnDoiMatKhau.Click += (s, e) => NavigateToModule(btnDoiMatKhau, "ĐỔI MẬT KHẨU TÀI KHOẢN SQL LOGIN");
             btnBackupRestore.Click += (s, e) => NavigateToModule(btnBackupRestore, "SAO LƯU & PHỤC HỒI CSDL (BACKUP / RESTORE)");
-            btnXemKetQua.Click += (s, e) => NavigateToModule(btnXemKetQua, "7b. XEM KẾT QUẢ & IN LẠI CÁC CÂU ĐÃ THI");
-            btnBangDiemMonHoc.Click += (s, e) => NavigateToModule(btnBangDiemMonHoc, "8. BẢNG ĐIỂM MÔN HỌC (REPORT THEO MẪU TRƯỜNG)");
-            btnBoDe.Click += (s, e) => NavigateToModule(btnBoDe, "5. NHẬP ĐỀ");
-            btnDangKyThi.Click += (s, e) => NavigateToModule(btnDangKyThi, "6. CHUẨN BỊ THI");
-            btnThi.Click += (s, e) => NavigateToModule(btnThi, "7. THI TRẮC NGHIỆM");
+            btnXemKetQua.Click += (s, e) => NavigateToModule(btnXemKetQua, "XEM KẾT QUẢ & IN LẠI CÁC CÂU ĐÃ THI");
+            btnBangDiemMonHoc.Click += (s, e) => NavigateToModule(btnBangDiemMonHoc, "BẢNG ĐIỂM MÔN HỌC (REPORT THEO MẪU TRƯỜNG)");
+            btnBoDe.Click += (s, e) => NavigateToModule(btnBoDe, "NHẬP ĐỀ THI");
+            btnDangKyThi.Click += (s, e) => NavigateToModule(btnDangKyThi, "CHUẨN BỊ THI");
+            btnThi.Click += (s, e) => NavigateToModule(btnThi, "THI TRẮC NGHIỆM");
         }
 
         private Button CreateSidebarButton(string text)
@@ -269,8 +269,8 @@ namespace TRAC_NGHIEM.Forms
             Button[] allButtons = new Button[]
             {
                 btnTrangChu, btnMonHoc, btnLopSinhVien, btnGiaoVien,
-                btnTaoTaiKhoan, btnDoiMatKhau, btnBackupRestore,
-                btnXemKetQua, btnBangDiemMonHoc, btnBoDe, btnDangKyThi, btnThi
+                btnBoDe, btnDangKyThi, btnThi, btnXemKetQua,
+                btnBangDiemMonHoc, btnTaoTaiKhoan, btnDoiMatKhau, btnBackupRestore
             };
 
             foreach (Button btn in allButtons)
@@ -306,12 +306,12 @@ namespace TRAC_NGHIEM.Forms
             bool isGV = user.LaGiaoVien;
 
             lblUserNameInfo.Text = string.Format("{0}\n({1})", user.HoTen, user.MaNguoiDung);
-            lblUserRoleBadge.Text = isGV ? "ROLE: role_GiaoVien" : "ROLE: role_SinhVien";
+            lblUserRoleBadge.Text = isGV ? "ROLE: role_GiaoVien" : "SINH VIÊN";
             lblUserRoleBadge.BackColor = isGV ? Color.FromArgb(22, 101, 52) : Color.FromArgb(30, 64, 175);
 
             lblSessionDetails.Text = isGV
                 ? string.Format("SQL Login: {0} | DB User: {1} | Role: {2}", user.TenDangNhap, user.DbUserName, user.DatabaseRole)
-                : string.Format("SQL Login (MASV): {0} | Lớp: {1} | Role: {2}", user.MaSV, user.MaLop, user.DatabaseRole);
+                : string.Format("MSSV: {0} | Lớp: {1}", user.MaSV, user.MaLop);
 
             // Ẩn và khóa toàn bộ chức năng Quản trị nếu là Sinh viên
             btnMonHoc.Visible = isGV;
@@ -336,7 +336,8 @@ namespace TRAC_NGHIEM.Forms
             btnDangKyThi.Visible = btnDangKyThi.Enabled = isGV;
             btnThi.Visible = btnThi.Enabled = !isGV;
 
-            // Mục 7b: Xem kết quả (in lại các câu đã thi) cho phép cả Giáo viên và Sinh viên (sinh viên chỉ xem được bài của mình)
+            // Mục Xem kết quả (in lại các câu đã thi) cho phép cả Giáo viên và Sinh viên (sinh viên chỉ xem được bài của mình)
+            btnXemKetQua.Text = isGV ? "  6. Xem kết quả bài thi" : "  2. Xem kết quả bài thi";
             btnXemKetQua.Visible = true;
             btnXemKetQua.Enabled = true;
 
@@ -714,66 +715,24 @@ namespace TRAC_NGHIEM.Forms
             Panel pnlInfo = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 118,
+                Height = 64,
                 BackColor = Color.White,
-                Padding = new Padding(18, 12, 18, 12)
+                Padding = new Padding(18, 10, 18, 10)
             };
-
-            TableLayoutPanel tblSvInfo = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1
-            };
-            tblSvInfo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            tblSvInfo.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            tblSvInfo.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            Panel pnlSvText = new Panel { Dock = DockStyle.Fill };
 
             Label lblSvHeader = new Label
             {
-                Text = string.Format("Sinh viên: {0}  |  SQL Login (MASV): {1}  |  Lớp: {2} - {3}",
+                Text = string.Format("Sinh viên: {0}  |  MSSV: {1}  |  Lớp: {2} - {3}",
                     sv.HoTen, sv.MaSV, sv.MaLop, sv.TenLop),
                 UseMnemonic = false,
                 Font = new Font("Segoe UI", 12F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 64, 175),
-                Dock = DockStyle.Top,
-                Height = 28,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
                 AutoEllipsis = true
             };
 
-            Label lblSvNote = new Label
-            {
-                Text = "Phân quyền bảo mật (SQL Role: role_SinhVien): Tài khoản Sinh viên chỉ được phép xem lịch thi của lớp mình và kết quả điểm thi cá nhân. " +
-                       "Toàn bộ chức năng Quản trị dữ liệu nền bị chặn ở cả giao diện C# và SQL Server.",
-                UseMnemonic = false,
-                Font = new Font("Segoe UI", 9.25F, FontStyle.Regular),
-                ForeColor = Color.FromArgb(71, 85, 105),
-                Dock = DockStyle.Fill
-            };
-
-            pnlSvText.Controls.Add(lblSvNote);
-            pnlSvText.Controls.Add(lblSvHeader);
-
-            Button btnOpen7b = new Button
-            {
-                Text = "Mở Mục 7b: In lại các câu đã thi",
-                UseMnemonic = false,
-                Size = new Size(235, 38),
-                Margin = new Padding(12, 20, 0, 0),
-                BackColor = Color.FromArgb(185, 28, 28),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnOpen7b.FlatAppearance.BorderSize = 0;
-            btnOpen7b.Click += (s, e) => NavigateToModule(btnXemKetQua, "7b. XEM KẾT QUẢ & IN LẠI CÁC CÂU ĐÃ THI");
-
-            tblSvInfo.Controls.Add(pnlSvText, 0, 0);
-            tblSvInfo.Controls.Add(btnOpen7b, 1, 0);
-            pnlInfo.Controls.Add(tblSvInfo);
+            pnlInfo.Controls.Add(lblSvHeader);
 
             SplitContainer split = new SplitContainer
             {
@@ -799,10 +758,10 @@ namespace TRAC_NGHIEM.Forms
             grpLichThi.Controls.Add(dgvLichThi);
             split.Panel1.Controls.Add(grpLichThi);
 
-            // Khu vực 2: Kết quả điểm thi của riêng sinh viên đang đăng nhập (Stored Procedure kiểm tra SUSER_SNAME())
+            // Khu vực 2: Kết quả điểm thi của riêng sinh viên đang đăng nhập
             GroupBox grpKetQua = new GroupBox
             {
-                Text = string.Format("Kết quả điểm thi cá nhân của sinh viên [{0} - {1}] (Đối chiếu SUSER_SNAME() = MASV)", sv.MaSV, sv.HoTen),
+                Text = string.Format("Kết quả điểm thi cá nhân [{0} - {1}]", sv.MaSV, sv.HoTen),
                 Dock = DockStyle.Fill,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold)
             };
