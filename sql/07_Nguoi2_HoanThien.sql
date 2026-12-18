@@ -42,13 +42,168 @@ CREATE TABLE dbo.N2_CauThi (
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.N2_CauThi') AND name = N'IX_N2_CauThi_CauHoi')
     CREATE NONCLUSTERED INDEX IX_N2_CauThi_CauHoi ON dbo.N2_CauThi (CAUHOI);
 GO
-/* Giữ nguyên câu đã phát hoặc đã xuất hiện trong báo cáo cũ; bao gồm sửa trực tiếp. */
+/* Đồng bộ dữ liệu bài thi có sẵn trong BANGDIEM sang N2_PhienThi & N2_CauThi để Index Seek 100% và hỗ trợ thi lại lần 2 dùng lại đề lần 1. */
+INSERT INTO dbo.N2_PhienThi (MASV, MAMH, LAN, MALOP, BATDAU, HANCHOT, SOCAU, DANOP)
+SELECT
+    bd.MASV,
+    bd.MAMH,
+    bd.LAN,
+    sv.MALOP,
+    DATEADD(minute, -ISNULL(dk.THOIGIAN, 15), bd.NGAYTHI),
+    bd.NGAYTHI,
+    CAST(ISNULL(NULLIF(cnt.SO_CAU, 0), dk.SOCAUTHI) AS smallint),
+    CAST(1 AS bit)
+FROM dbo.BANGDIEM bd
+INNER JOIN dbo.SINHVIEN sv ON sv.MASV = bd.MASV
+INNER JOIN dbo.GIAOVIEN_DANGKY dk ON dk.MALOP = sv.MALOP AND dk.MAMH = bd.MAMH AND dk.LAN = bd.LAN
+OUTER APPLY (
+    SELECT COUNT(*) AS SO_CAU
+    FROM OPENJSON(N'["' + REPLACE(STRING_ESCAPE(LTRIM(RTRIM(ISNULL(bd.BAITHI, N''))), N'json'), N';', N'","') + N'"]') j
+    WHERE CHARINDEX(N':', j.[value]) > 1
+) cnt
+WHERE NOT EXISTS (
+    SELECT 1 FROM dbo.N2_PhienThi p
+    WHERE p.MASV = bd.MASV AND p.MAMH = bd.MAMH AND p.LAN = bd.LAN
+);
+
+INSERT INTO dbo.N2_CauThi (MASV, MAMH, LAN, STT, CAUHOI, NOIDUNG, A, B, C, D, DAP_AN, DA_CHON)
+SELECT
+    bd.MASV,
+    bd.MAMH,
+    bd.LAN,
+    CAST(ROW_NUMBER() OVER (PARTITION BY bd.MASV, bd.MAMH, bd.LAN ORDER BY CAST(j.[key] AS int)) AS smallint),
+    b.CAUHOI,
+    b.NOIDUNG,
+    b.A,
+    b.B,
+    b.C,
+    b.D,
+    b.DAP_AN,
+    CASE
+        WHEN UPPER(LTRIM(RTRIM(SUBSTRING(j.[value], CHARINDEX(N':', j.[value]) + 1, 10)))) IN (N'A', N'B', N'C', N'D')
+        THEN CAST(UPPER(LTRIM(RTRIM(SUBSTRING(j.[value], CHARINDEX(N':', j.[value]) + 1, 10)))) AS nchar(1))
+        ELSE NULL
+    END
+FROM dbo.BANGDIEM bd
+INNER JOIN dbo.N2_PhienThi p ON p.MASV = bd.MASV AND p.MAMH = bd.MAMH AND p.LAN = bd.LAN
+CROSS APPLY OPENJSON(N'["' + REPLACE(STRING_ESCAPE(LTRIM(RTRIM(ISNULL(bd.BAITHI, N''))), N'json'), N';', N'","') + N'"]') j
+INNER JOIN dbo.BODE b
+    ON b.CAUHOI = TRY_CAST(LTRIM(RTRIM(LEFT(j.[value], CASE WHEN CHARINDEX(N':', j.[value]) > 1 THEN CHARINDEX(N':', j.[value]) - 1 ELSE 0 END))) AS int)
+WHERE bd.BAITHI IS NOT NULL
+  AND CHARINDEX(N':', j.[value]) > 1
+  AND NOT EXISTS (
+      SELECT 1 FROM dbo.N2_CauThi c
+      WHERE c.MASV = bd.MASV AND c.MAMH = bd.MAMH AND c.LAN = bd.LAN
+  );
+GO
+/* Đồng bộ tự động khi chèn trực tiếp vào BANGDIEM và chặn sửa điểm/bài thi đã nộp. */
+CREATE OR ALTER TRIGGER dbo.tr_N2_DongBoBangDiem ON dbo.BANGDIEM AFTER INSERT, UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted)
+        THROW 51015, N'Kết quả bài thi đã ghi nhận trong BANGDIEM là bất biến, không được phép chỉnh sửa.', 1;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM inserted i
+        WHERE NOT EXISTS (SELECT 1 FROM dbo.N2_CauThi c WHERE c.MASV = i.MASV AND c.MAMH = i.MAMH AND c.LAN = i.LAN)
+    )
+        RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        INNER JOIN dbo.SINHVIEN sv ON sv.MASV = i.MASV
+        WHERE NOT EXISTS (
+            SELECT 1 FROM dbo.GIAOVIEN_DANGKY dk
+            WHERE dk.MALOP = sv.MALOP AND dk.MAMH = i.MAMH AND dk.LAN = i.LAN
+        )
+    )
+        THROW 51016, N'Lớp của sinh viên chưa được đăng ký lịch thi cho môn học và lần thi này.', 1;
+
+    INSERT INTO dbo.N2_PhienThi (MASV, MAMH, LAN, MALOP, BATDAU, HANCHOT, SOCAU, DANOP)
+    SELECT
+        i.MASV, i.MAMH, i.LAN, sv.MALOP,
+        DATEADD(minute, -ISNULL(dk.THOIGIAN, 15), i.NGAYTHI),
+        i.NGAYTHI,
+        CAST(ISNULL(NULLIF(cnt.SO_CAU, 0), dk.SOCAUTHI) AS smallint),
+        CAST(1 AS bit)
+    FROM inserted i
+    INNER JOIN dbo.SINHVIEN sv ON sv.MASV = i.MASV
+    INNER JOIN dbo.GIAOVIEN_DANGKY dk ON dk.MALOP = sv.MALOP AND dk.MAMH = i.MAMH AND dk.LAN = i.LAN
+    OUTER APPLY (
+        SELECT COUNT(*) AS SO_CAU
+        FROM OPENJSON(N'["' + REPLACE(STRING_ESCAPE(LTRIM(RTRIM(ISNULL(i.BAITHI, N''))), N'json'), N';', N'","') + N'"]') j
+        WHERE CHARINDEX(N':', j.[value]) > 1
+    ) cnt
+    WHERE NOT EXISTS (
+        SELECT 1 FROM dbo.N2_PhienThi p
+        WHERE p.MASV = i.MASV AND p.MAMH = i.MAMH AND p.LAN = i.LAN
+    );
+
+    INSERT INTO dbo.N2_CauThi (MASV, MAMH, LAN, STT, CAUHOI, NOIDUNG, A, B, C, D, DAP_AN, DA_CHON)
+    SELECT
+        i.MASV, i.MAMH, i.LAN,
+        CAST(ROW_NUMBER() OVER (PARTITION BY i.MASV, i.MAMH, i.LAN ORDER BY CAST(j.[key] AS int)) AS smallint),
+        b.CAUHOI, b.NOIDUNG, b.A, b.B, b.C, b.D, b.DAP_AN,
+        CASE
+            WHEN UPPER(LTRIM(RTRIM(SUBSTRING(j.[value], CHARINDEX(N':', j.[value]) + 1, 10)))) IN (N'A', N'B', N'C', N'D')
+            THEN CAST(UPPER(LTRIM(RTRIM(SUBSTRING(j.[value], CHARINDEX(N':', j.[value]) + 1, 10)))) AS nchar(1))
+            ELSE NULL
+        END
+    FROM inserted i
+    CROSS APPLY OPENJSON(N'["' + REPLACE(STRING_ESCAPE(LTRIM(RTRIM(ISNULL(i.BAITHI, N''))), N'json'), N';', N'","') + N'"]') j
+    INNER JOIN dbo.BODE b
+        ON b.CAUHOI = TRY_CAST(LTRIM(RTRIM(LEFT(j.[value], CASE WHEN CHARINDEX(N':', j.[value]) > 1 THEN CHARINDEX(N':', j.[value]) - 1 ELSE 0 END))) AS int)
+    WHERE i.BAITHI IS NOT NULL
+      AND CHARINDEX(N':', j.[value]) > 1
+      AND NOT EXISTS (
+          SELECT 1 FROM dbo.N2_CauThi c
+          WHERE c.MASV = i.MASV AND c.MAMH = i.MAMH AND c.LAN = i.LAN
+      );
+END;
+GO
+/* Bảo vệ sinh viên đang có phiên thi (N2_PhienThi): không cho xóa hoặc chuyển lớp. */
+CREATE OR ALTER TRIGGER dbo.tr_N2_BaoVeSinhVienPhienThi ON dbo.SINHVIEN AFTER UPDATE, DELETE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        LEFT JOIN inserted i ON i.MASV = d.MASV
+        WHERE (i.MASV IS NULL OR (d.DAXOA = 0 AND i.DAXOA = 1) OR d.MALOP <> i.MALOP)
+          AND EXISTS (SELECT 1 FROM dbo.N2_PhienThi p WHERE p.MASV = d.MASV)
+    )
+        THROW 51013, N'Sinh viên đã phát sinh phiên thi, không thể xóa hoặc chuyển lớp.', 1;
+END;
+GO
+/* Bảo vệ câu hỏi đã phát bằng 100% Index Seek trên IX_N2_CauThi_CauHoi và kiểm soát quyền sở hữu MAGV. */
 CREATE OR ALTER TRIGGER dbo.tr_N2_BaoVeCauHoi ON dbo.BODE AFTER UPDATE, DELETE AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM deleted d WHERE EXISTS (SELECT 1 FROM dbo.N2_CauThi c WHERE c.CAUHOI=d.CAUHOI)
-        OR EXISTS (SELECT 1 FROM dbo.BANGDIEM bd WHERE N';'+ISNULL(bd.BAITHI,N'')+N';' LIKE N'%;'+CONVERT(nvarchar(11),d.CAUHOI)+N':%'))
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        INNER JOIN dbo.N2_CauThi c WITH (INDEX = IX_N2_CauThi_CauHoi)
+            ON c.CAUHOI = d.CAUHOI
+    )
         THROW 51000, N'Câu hỏi đã được sử dụng, không thể sửa hoặc xóa.', 1;
+
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        INNER JOIN inserted i ON i.CAUHOI = d.CAUHOI
+        WHERE i.MAGV <> d.MAGV
+    )
+        THROW 51014, N'Không được phép thay đổi mã giáo viên biên soạn câu hỏi.', 1;
+
+    IF ISNULL(IS_SRVROLEMEMBER(N'sysadmin'), 0) <> 1
+       AND ISNULL(IS_MEMBER(N'db_owner'), 0) <> 1
+       AND EXISTS (
+           SELECT 1
+           FROM deleted d
+           WHERE d.MAGV <> CAST(UPPER(LTRIM(RTRIM(SUSER_SNAME()))) AS nchar(8))
+       )
+        THROW 51014, N'Bạn chỉ được phép sửa hoặc xóa câu hỏi do chính mình biên soạn.', 1;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.N2_DanhSachCauHoi @MAMH nchar(5)=NULL,@TRINHDO nchar(1)=NULL,@TIM nvarchar(200)=NULL AS
@@ -63,17 +218,21 @@ GO
 CREATE OR ALTER PROCEDURE dbo.N2_LuuCauHoi @CAUHOI int=NULL,@MAMH nchar(5),@TRINHDO nchar(1),@NOIDUNG nvarchar(500),@A nvarchar(200),@B nvarchar(200),@C nvarchar(200),@D nvarchar(200),@DAP_AN nchar(1) AS
 BEGIN
  SET NOCOUNT ON;
- DECLARE @gv nvarchar(128)=SUSER_SNAME();
- IF ISNULL(IS_MEMBER(N'role_GiaoVien'),0)<>1 OR NOT EXISTS(SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV=@gv) THROW 51001,N'Chỉ giáo viên được phép.',1;
+ DECLARE @gvKey nchar(8)=CAST(UPPER(LTRIM(RTRIM(SUSER_SNAME()))) AS nchar(8));
+ IF ISNULL(IS_MEMBER(N'role_GiaoVien'),0)<>1 OR NOT EXISTS(SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV=@gvKey) THROW 51001,N'Chỉ giáo viên được phép.',1;
  IF @TRINHDO IS NULL OR @TRINHDO NOT IN (N'A',N'B',N'C') OR @DAP_AN IS NULL OR @DAP_AN NOT IN(N'A',N'B',N'C',N'D')
  OR NULLIF(LTRIM(RTRIM(@NOIDUNG)),N'') IS NULL OR NULLIF(LTRIM(RTRIM(@A)),N'') IS NULL OR NULLIF(LTRIM(RTRIM(@B)),N'') IS NULL OR NULLIF(LTRIM(RTRIM(@C)),N'') IS NULL OR NULLIF(LTRIM(RTRIM(@D)),N'') IS NULL
  OR NOT EXISTS(SELECT 1 FROM dbo.MONHOC WHERE MAMH=@MAMH AND DAXOA=0) THROW 51002,N'Dữ liệu câu hỏi không hợp lệ.',1;
  IF @CAUHOI IS NULL BEGIN
-  INSERT dbo.BODE(MAMH,TRINHDO,NOIDUNG,A,B,C,D,DAP_AN,MAGV) VALUES(@MAMH,@TRINHDO,@NOIDUNG,@A,@B,@C,@D,@DAP_AN,@gv);
+  INSERT dbo.BODE(MAMH,TRINHDO,NOIDUNG,A,B,C,D,DAP_AN,MAGV) VALUES(@MAMH,@TRINHDO,@NOIDUNG,@A,@B,@C,@D,@DAP_AN,@gvKey);
   SELECT CONVERT(int,SCOPE_IDENTITY()) AS CAUHOI;
  END ELSE BEGIN
+  DECLARE @chuSoHuuLuu nchar(8);
+  SELECT @chuSoHuuLuu=MAGV FROM dbo.BODE WHERE CAUHOI=@CAUHOI;
+  IF @chuSoHuuLuu IS NULL THROW 51003,N'Không tìm thấy câu hỏi.',1;
+  IF @chuSoHuuLuu<>@gvKey AND ISNULL(IS_SRVROLEMEMBER(N'sysadmin'),0)<>1
+   THROW 51014,N'Bạn chỉ được phép sửa câu hỏi do chính mình biên soạn.',1;
   UPDATE dbo.BODE SET MAMH=@MAMH,TRINHDO=@TRINHDO,NOIDUNG=@NOIDUNG,A=@A,B=@B,C=@C,D=@D,DAP_AN=@DAP_AN WHERE CAUHOI=@CAUHOI;
-  IF @@ROWCOUNT=0 THROW 51003,N'Không tìm thấy câu hỏi.',1;
   SELECT @CAUHOI AS CAUHOI;
  END
 END;
@@ -81,9 +240,16 @@ GO
 CREATE OR ALTER PROCEDURE dbo.N2_XoaCauHoi @CAUHOI int AS
 BEGIN
  SET NOCOUNT ON;
- IF ISNULL(IS_MEMBER(N'role_GiaoVien'),0)<>1 OR NOT EXISTS(SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV=SUSER_SNAME()) THROW 51001,N'Chỉ giáo viên được phép.',1;
+ DECLARE @gvKey nchar(8)=CAST(UPPER(LTRIM(RTRIM(SUSER_SNAME()))) AS nchar(8));
+ IF ISNULL(IS_MEMBER(N'role_GiaoVien'),0)<>1 OR NOT EXISTS(SELECT 1 FROM dbo.GIAOVIEN WHERE MAGV=@gvKey) THROW 51001,N'Chỉ giáo viên được phép.',1;
+ DECLARE @chuSoHuuXoa nchar(8);
+ SELECT @chuSoHuuXoa=MAGV FROM dbo.BODE WHERE CAUHOI=@CAUHOI;
+ IF @chuSoHuuXoa IS NULL THROW 51003,N'Không tìm thấy câu hỏi.',1;
+ IF @chuSoHuuXoa<>@gvKey AND ISNULL(IS_SRVROLEMEMBER(N'sysadmin'),0)<>1
+  THROW 51014,N'Bạn chỉ được phép xóa câu hỏi do chính mình biên soạn.',1;
+ IF EXISTS(SELECT 1 FROM dbo.N2_CauThi WITH (INDEX = IX_N2_CauThi_CauHoi) WHERE CAUHOI=@CAUHOI)
+  THROW 51000,N'Câu hỏi đã được sử dụng, không thể sửa hoặc xóa.',1;
  DELETE dbo.BODE WHERE CAUHOI=@CAUHOI;
- IF @@ROWCOUNT=0 THROW 51003,N'Không tìm thấy câu hỏi.',1;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.N2_KiemTraDe @MAMH nchar(5),@TRINHDO nchar(1),@SOCAU smallint AS

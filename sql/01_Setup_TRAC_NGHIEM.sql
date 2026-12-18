@@ -425,6 +425,19 @@ BEGIN
         ROLLBACK TRANSACTION;
         RETURN;
     END
+
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        INNER JOIN inserted i ON d.MASV = i.MASV
+        WHERE d.MALOP <> i.MALOP
+          AND EXISTS (SELECT 1 FROM dbo.BANGDIEM bd WHERE bd.MASV = d.MASV)
+    )
+    BEGIN
+        RAISERROR(N'Không thể chuyển lớp cho sinh viên đã có lịch sử điểm thi trong hệ thống!', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END
 END;
 GO
 
@@ -772,37 +785,68 @@ BEGIN
         RETURN;
     END
 
-    IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT)
-    BEGIN
-        DECLARE @SqlLogin NVARCHAR(MAX) = N'CREATE LOGIN ' + QUOTENAME(@MaSVClean)
-            + N' WITH PASSWORD = ' + QUOTENAME(@MatKhauPlain, '''')
-            + N', DEFAULT_DATABASE = [TRAC_NGHIEM], CHECK_POLICY = ON, CHECK_EXPIRATION = OFF;';
-        EXEC sys.sp_executesql @SqlLogin;
-    END
-    ELSE
-    BEGIN
-        DECLARE @SqlEnable NVARCHAR(MAX) = N'ALTER LOGIN ' + QUOTENAME(@MaSVClean) + N' ENABLE;';
-        EXEC sys.sp_executesql @SqlEnable;
-    END
+    DECLARE @LoginCreated BIT = 0;
+    DECLARE @LoginReEnabled BIT = 0;
+    DECLARE @UserCreated BIT = 0;
 
-    IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S')
-    BEGIN
-        DECLARE @SqlUser NVARCHAR(MAX) = N'CREATE USER ' + QUOTENAME(@MaSVClean) + N' FOR LOGIN ' + QUOTENAME(@MaSVClean) + N';';
-        EXEC sys.sp_executesql @SqlUser;
-    END
+    BEGIN TRY
+        IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT)
+        BEGIN
+            DECLARE @SqlLogin NVARCHAR(MAX) = N'CREATE LOGIN ' + QUOTENAME(@MaSVClean)
+                + N' WITH PASSWORD = ' + QUOTENAME(@MatKhauPlain, '''')
+                + N', DEFAULT_DATABASE = [TRAC_NGHIEM], CHECK_POLICY = ON, CHECK_EXPIRATION = OFF;';
+            EXEC sys.sp_executesql @SqlLogin;
+            SET @LoginCreated = 1;
+        END
+        ELSE IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 1)
+        BEGIN
+            DECLARE @SqlEnable NVARCHAR(MAX) = N'ALTER LOGIN ' + QUOTENAME(@MaSVClean) + N' ENABLE;';
+            EXEC sys.sp_executesql @SqlEnable;
+            SET @LoginReEnabled = 1;
+        END
 
-    IF NOT EXISTS (
-        SELECT 1
-        FROM sys.database_role_members drm
-        INNER JOIN sys.database_principals r ON drm.role_principal_id = r.principal_id
-        INNER JOIN sys.database_principals u ON drm.member_principal_id = u.principal_id
-        WHERE r.name = N'role_SinhVien'
-          AND u.name = @MaSVClean COLLATE DATABASE_DEFAULT
-    )
-    BEGIN
-        DECLARE @SqlRole NVARCHAR(MAX) = N'ALTER ROLE [role_SinhVien] ADD MEMBER ' + QUOTENAME(@MaSVClean) + N';';
-        EXEC sys.sp_executesql @SqlRole;
-    END
+        IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S')
+        BEGIN
+            DECLARE @SqlUser NVARCHAR(MAX) = N'CREATE USER ' + QUOTENAME(@MaSVClean) + N' FOR LOGIN ' + QUOTENAME(@MaSVClean) + N';';
+            EXEC sys.sp_executesql @SqlUser;
+            SET @UserCreated = 1;
+        END
+
+        IF NOT EXISTS (
+            SELECT 1
+            FROM sys.database_role_members drm
+            INNER JOIN sys.database_principals r ON drm.role_principal_id = r.principal_id
+            INNER JOIN sys.database_principals u ON drm.member_principal_id = u.principal_id
+            WHERE r.name = N'role_SinhVien'
+              AND u.name = @MaSVClean COLLATE DATABASE_DEFAULT
+        )
+        BEGIN
+            DECLARE @SqlRole NVARCHAR(MAX) = N'ALTER ROLE [role_SinhVien] ADD MEMBER ' + QUOTENAME(@MaSVClean) + N';';
+            EXEC sys.sp_executesql @SqlRole;
+        END
+    END TRY
+    BEGIN CATCH
+        DECLARE @CapErrMsg NVARCHAR(4000) = ERROR_MESSAGE();
+
+        IF @UserCreated = 1 AND EXISTS (SELECT 1 FROM sys.database_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S')
+        BEGIN
+            DECLARE @SqlRollbackUser NVARCHAR(MAX) = N'DROP USER ' + QUOTENAME(@MaSVClean) + N';';
+            BEGIN TRY EXEC sys.sp_executesql @SqlRollbackUser; END TRY BEGIN CATCH END CATCH
+        END
+
+        IF @LoginCreated = 1 AND EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S')
+        BEGIN
+            DECLARE @SqlRollbackLogin NVARCHAR(MAX) = N'DROP LOGIN ' + QUOTENAME(@MaSVClean) + N';';
+            BEGIN TRY EXEC sys.sp_executesql @SqlRollbackLogin; END TRY BEGIN CATCH END CATCH
+        END
+        ELSE IF @LoginReEnabled = 1 AND EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 0)
+        BEGIN
+            DECLARE @SqlRollbackDisable NVARCHAR(MAX) = N'ALTER LOGIN ' + QUOTENAME(@MaSVClean) + N' DISABLE;';
+            BEGIN TRY EXEC sys.sp_executesql @SqlRollbackDisable; END TRY BEGIN CATCH END CATCH
+        END
+
+        RAISERROR(N'Không thể cấp tài khoản SQL Login cho sinh viên [%s]: %s', 16, 1, @MaSVClean, @CapErrMsg);
+    END CATCH
 END;
 GO
 
@@ -899,7 +943,12 @@ BEGIN
     SET @Ho = LTRIM(RTRIM(ISNULL(@Ho, N'')));
     SET @Ten = LTRIM(RTRIM(ISNULL(@Ten, N'')));
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.SINHVIEN WHERE MASV = @MaSVKey AND DAXOA = 0)
+    DECLARE @OldMaLop NCHAR(8);
+    SELECT @OldMaLop = MALOP
+    FROM dbo.SINHVIEN
+    WHERE MASV = @MaSVKey AND DAXOA = 0;
+
+    IF @OldMaLop IS NULL
     BEGIN
         RAISERROR(N'Không tìm thấy sinh viên [%s]!', 16, 1, @MaSVClean);
         RETURN;
@@ -909,6 +958,31 @@ BEGIN
     BEGIN
         RAISERROR(N'Lớp chuyển đến [%s] không tồn tại!', 16, 1, @MaLopClean);
         RETURN;
+    END
+
+    IF @OldMaLop <> @MaLopKey
+    BEGIN
+        IF EXISTS (SELECT 1 FROM dbo.BANGDIEM WHERE MASV = @MaSVKey)
+        BEGIN
+            RAISERROR(N'Không thể chuyển lớp cho sinh viên [%s] vì sinh viên đã có lịch sử điểm thi theo lớp cũ!', 16, 1, @MaSVClean);
+            RETURN;
+        END
+
+        IF OBJECT_ID(N'dbo.N2_PhienThi', N'U') IS NOT NULL
+        BEGIN
+            DECLARE @HasPhienCapNhat BIT = 0;
+            EXEC sys.sp_executesql
+                N'IF EXISTS (SELECT 1 FROM dbo.N2_PhienThi WHERE MASV = @pMaSV) SET @pOut = 1;',
+                N'@pMaSV NCHAR(8), @pOut BIT OUTPUT',
+                @pMaSV = @MaSVKey,
+                @pOut = @HasPhienCapNhat OUTPUT;
+
+            IF @HasPhienCapNhat = 1
+            BEGIN
+                RAISERROR(N'Không thể chuyển lớp cho sinh viên [%s] vì sinh viên đã có phiên thi trong hệ thống!', 16, 1, @MaSVClean);
+                RETURN;
+            END
+        END
     END
 
     UPDATE dbo.SINHVIEN
@@ -948,15 +1022,68 @@ BEGIN
         RETURN;
     END
 
-    UPDATE dbo.SINHVIEN
-    SET DAXOA = 1
-    WHERE MASV = @MaSVKey;
-
-    IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 0)
+    IF OBJECT_ID(N'dbo.N2_PhienThi', N'U') IS NOT NULL
     BEGIN
-        DECLARE @SqlDisableSV NVARCHAR(MAX) = N'ALTER LOGIN ' + QUOTENAME(@MaSVClean) + N' DISABLE;';
-        EXEC sys.sp_executesql @SqlDisableSV;
+        DECLARE @HasPhienXoa BIT = 0;
+        EXEC sys.sp_executesql
+            N'IF EXISTS (SELECT 1 FROM dbo.N2_PhienThi WHERE MASV = @pMaSV) SET @pOut = 1;',
+            N'@pMaSV NCHAR(8), @pOut BIT OUTPUT',
+            @pMaSV = @MaSVKey,
+            @pOut = @HasPhienXoa OUTPUT;
+
+        IF @HasPhienXoa = 1
+        BEGIN
+            RAISERROR(N'Không thể xóa sinh viên [%s] vì sinh viên đã có phiên thi trong hệ thống!', 16, 1, @MaSVClean);
+            RETURN;
+        END
     END
+
+    DECLARE @DaCapNhatXoaMem BIT = 0;
+
+    BEGIN TRY
+        UPDATE dbo.SINHVIEN
+        SET DAXOA = 1
+        WHERE MASV = @MaSVKey;
+        SET @DaCapNhatXoaMem = 1;
+
+        IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 0)
+        BEGIN
+            DECLARE @SqlDisableSV NVARCHAR(MAX) = N'ALTER LOGIN ' + QUOTENAME(@MaSVClean) + N' DISABLE;';
+            EXEC sys.sp_executesql @SqlDisableSV;
+
+            DECLARE @SvSpid INT;
+            DECLARE curSvSessions CURSOR LOCAL FAST_FORWARD FOR
+                SELECT session_id
+                FROM sys.dm_exec_sessions
+                WHERE login_name = @MaSVClean COLLATE DATABASE_DEFAULT
+                  AND session_id <> @@SPID;
+
+            OPEN curSvSessions;
+            FETCH NEXT FROM curSvSessions INTO @SvSpid;
+            WHILE @@FETCH_STATUS = 0
+            BEGIN
+                DECLARE @SqlKillSV NVARCHAR(100) = N'KILL ' + CAST(@SvSpid AS NVARCHAR(20)) + N';';
+                BEGIN TRY EXEC sys.sp_executesql @SqlKillSV; END TRY BEGIN CATCH END CATCH
+                FETCH NEXT FROM curSvSessions INTO @SvSpid;
+            END
+            CLOSE curSvSessions;
+            DEALLOCATE curSvSessions;
+        END
+    END TRY
+    BEGIN CATCH
+        DECLARE @XoaSvErr NVARCHAR(4000) = ERROR_MESSAGE();
+
+        IF @DaCapNhatXoaMem = 1
+        BEGIN
+            BEGIN TRY
+                UPDATE dbo.SINHVIEN SET DAXOA = 0 WHERE MASV = @MaSVKey;
+            END TRY
+            BEGIN CATCH
+            END CATCH
+        END
+
+        RAISERROR(N'Lỗi khi xóa mềm và thu hồi Login của sinh viên [%s]: %s', 16, 1, @MaSVClean, @XoaSvErr);
+    END CATCH
 END;
 GO
 
@@ -981,15 +1108,34 @@ BEGIN
         RETURN;
     END
 
-    UPDATE dbo.SINHVIEN
-    SET DAXOA = 0
-    WHERE MASV = @MaSVKey;
+    DECLARE @DaPhucHoi BIT = 0;
 
-    IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 1)
-    BEGIN
-        DECLARE @SqlEnableSV NVARCHAR(MAX) = N'ALTER LOGIN ' + QUOTENAME(@MaSVClean) + N' ENABLE;';
-        EXEC sys.sp_executesql @SqlEnableSV;
-    END
+    BEGIN TRY
+        UPDATE dbo.SINHVIEN
+        SET DAXOA = 0
+        WHERE MASV = @MaSVKey;
+        SET @DaPhucHoi = 1;
+
+        IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @MaSVClean COLLATE DATABASE_DEFAULT AND type = 'S' AND is_disabled = 1)
+        BEGIN
+            DECLARE @SqlEnableSV NVARCHAR(MAX) = N'ALTER LOGIN ' + QUOTENAME(@MaSVClean) + N' ENABLE;';
+            EXEC sys.sp_executesql @SqlEnableSV;
+        END
+    END TRY
+    BEGIN CATCH
+        DECLARE @PhucHoiErr NVARCHAR(4000) = ERROR_MESSAGE();
+
+        IF @DaPhucHoi = 1
+        BEGIN
+            BEGIN TRY
+                UPDATE dbo.SINHVIEN SET DAXOA = 1 WHERE MASV = @MaSVKey;
+            END TRY
+            BEGIN CATCH
+            END CATCH
+        END
+
+        RAISERROR(N'Lỗi khi phục hồi hồ sơ và kích hoạt lại Login của sinh viên [%s]: %s', 16, 1, @MaSVClean, @PhucHoiErr);
+    END CATCH
 END;
 GO
 
