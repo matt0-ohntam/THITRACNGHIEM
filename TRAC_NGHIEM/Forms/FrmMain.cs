@@ -55,9 +55,13 @@ namespace TRAC_NGHIEM.Forms
         private void InitializeComponent()
         {
             this.Text = "Hệ thống Quản lý Thi Trắc Nghiệm - Học viện Công nghệ Bưu chính Viễn thông (PTIT)";
-            this.Size = new Size(1280, 760);
-            this.MinimumSize = new Size(1100, 680);
+            Rectangle workArea = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea : new Rectangle(0, 0, 1280, 720);
+            int initW = Math.Min(1280, workArea.Width);
+            int initH = Math.Min(740, workArea.Height);
+            this.Size = new Size(initW, initH);
+            this.MinimumSize = new Size(Math.Min(1024, workArea.Width), Math.Min(640, workArea.Height));
             this.StartPosition = FormStartPosition.CenterScreen;
+            this.WindowState = FormWindowState.Maximized;
             this.BackColor = Color.FromArgb(241, 245, 249);
             this.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
 
@@ -65,155 +69,160 @@ namespace TRAC_NGHIEM.Forms
             pnlSidebar = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 260,
+                Width = 248,
                 BackColor = Color.FromArgb(15, 23, 42)
             };
 
             pnlSidebarHeader = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 135,
+                Height = 132,
                 BackColor = Color.FromArgb(185, 28, 28),
-                Padding = new Padding(16)
+                Padding = new Padding(14)
             };
 
             lblAppLogo = new Label
             {
                 Text = "PTIT EXAM SYSTEM",
-                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(16, 14),
-                Size = new Size(228, 28)
+                Location = new Point(14, 12),
+                Size = new Size(220, 26)
             };
 
             lblUserNameInfo = new Label
             {
                 Text = "Người dùng",
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(254, 249, 195),
-                Location = new Point(16, 48),
-                Size = new Size(228, 42)
+                Location = new Point(14, 44),
+                Size = new Size(220, 42)
             };
 
             lblUserRoleBadge = new Label
             {
                 Text = "VAI TRÒ",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = Color.White,
                 BackColor = Color.FromArgb(127, 29, 29),
                 TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(16, 95),
-                Size = new Size(228, 26)
+                Location = new Point(14, 92),
+                Size = new Size(220, 26)
             };
 
             pnlSidebarHeader.Controls.Add(lblAppLogo);
             pnlSidebarHeader.Controls.Add(lblUserNameInfo);
             pnlSidebarHeader.Controls.Add(lblUserRoleBadge);
 
-            int topOffset = 144;
-            int btnHeight = 42;
-            int gap = 3;
+            btnTrangChu = CreateSidebarButton("  Trang chủ (Tổng quan)");
+            btnMonHoc = CreateSidebarButton("  1. Quản lý Môn học");
+            btnLopSinhVien = CreateSidebarButton("  2. Quản lý Lớp & Sinh viên");
+            btnGiaoVien = CreateSidebarButton("  3. Quản lý Giáo viên");
+            btnTaoTaiKhoan = CreateSidebarButton("  4. Quản lý TK Giảng viên");
+            btnDoiMatKhau = CreateSidebarButton("  5. Đổi mật khẩu SQL Login");
+            btnBackupRestore = CreateSidebarButton("  6. Backup & Restore CSDL");
+            btnXemKetQua = CreateSidebarButton("  7b. Xem kết quả bài thi");
+            btnBangDiemMonHoc = CreateSidebarButton("  8. Bảng điểm môn học");
+            btnBoDe = CreateSidebarButton("  N2.1. Nhập đề");
+            btnDangKyThi = CreateSidebarButton("  N2.2. Chuẩn bị thi");
+            btnThi = CreateSidebarButton("  N2.3. Thi trắc nghiệm");
 
-            btnTrangChu = CreateSidebarButton("  Trang chủ (Tổng quan)", topOffset);
-            topOffset += btnHeight + gap;
+            Panel pnlSidebarMenu = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                Padding = new Padding(0, 6, 0, 6),
+                BackColor = Color.FromArgb(15, 23, 42)
+            };
 
-            btnMonHoc = CreateSidebarButton("  1. Quản lý Môn học", topOffset);
-            topOffset += btnHeight + gap;
-
-            btnLopSinhVien = CreateSidebarButton("  2. Quản lý Lớp & Sinh viên", topOffset);
-            topOffset += btnHeight + gap;
-
-            btnGiaoVien = CreateSidebarButton("  3. Quản lý Giáo viên", topOffset);
-            topOffset += btnHeight + gap;
-
-            btnTaoTaiKhoan = CreateSidebarButton("  4. Quản lý TK Giảng viên", topOffset);
-            topOffset += btnHeight + gap;
-
-            btnDoiMatKhau = CreateSidebarButton("  5. Đổi mật khẩu SQL Login", topOffset);
-            topOffset += btnHeight + gap;
-
-            btnBackupRestore = CreateSidebarButton("  6. Backup & Restore CSDL", topOffset);
-            topOffset += btnHeight + gap;
-
-            btnXemKetQua = CreateSidebarButton("  7b. Xem kết quả bài thi", topOffset);
-            topOffset += btnHeight + gap;
-
-            btnBangDiemMonHoc = CreateSidebarButton("  8. Bảng điểm môn học", topOffset);
-            topOffset += btnHeight + gap;
-            btnBoDe = CreateSidebarButton("  N2.1. Nhập đề", topOffset); topOffset += btnHeight + gap;
-            btnDangKyThi = CreateSidebarButton("  N2.2. Chuẩn bị thi", topOffset); topOffset += btnHeight + gap;
-            btnThi = CreateSidebarButton("  N2.3. Thi trắc nghiệm", topOffset);
-            pnlSidebar.AutoScroll = true;
+            Button[] menuOrder = new Button[]
+            {
+                btnTrangChu, btnMonHoc, btnLopSinhVien, btnGiaoVien,
+                btnTaoTaiKhoan, btnDoiMatKhau, btnBackupRestore,
+                btnXemKetQua, btnBangDiemMonHoc, btnBoDe, btnDangKyThi, btnThi
+            };
+            for (int i = menuOrder.Length - 1; i >= 0; i--)
+            {
+                menuOrder[i].Dock = DockStyle.Top;
+                pnlSidebarMenu.Controls.Add(menuOrder[i]);
+            }
 
             btnDangXuat = new Button
             {
                 Text = "  Đăng xuất phiên làm việc",
+                UseMnemonic = false,
                 Dock = DockStyle.Bottom,
-                Height = 48,
+                Height = 46,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(127, 29, 29),
                 ForeColor = Color.White,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(14, 0, 0, 0),
+                Padding = new Padding(12, 0, 0, 0),
                 Cursor = Cursors.Hand
             };
             btnDangXuat.FlatAppearance.BorderSize = 0;
             btnDangXuat.Click += BtnDangXuat_Click;
 
-            pnlSidebar.Controls.Add(btnTrangChu);
-            pnlSidebar.Controls.Add(btnMonHoc);
-            pnlSidebar.Controls.Add(btnLopSinhVien);
-            pnlSidebar.Controls.Add(btnGiaoVien);
-            pnlSidebar.Controls.Add(btnTaoTaiKhoan);
-            pnlSidebar.Controls.Add(btnDoiMatKhau);
-            pnlSidebar.Controls.Add(btnBackupRestore);
-            pnlSidebar.Controls.Add(btnXemKetQua);
-            pnlSidebar.Controls.Add(btnBangDiemMonHoc);
-            pnlSidebar.Controls.Add(btnBoDe);
-            pnlSidebar.Controls.Add(btnDangKyThi);
-            pnlSidebar.Controls.Add(btnThi);
+            pnlSidebar.Controls.Add(pnlSidebarMenu);
             pnlSidebar.Controls.Add(btnDangXuat);
             pnlSidebar.Controls.Add(pnlSidebarHeader);
 
-            // 2. Thanh tiêu đề phía trên (Top Bar)
+            // 2. Thanh tiêu đề phía trên (Top Bar) - Dùng TableLayoutPanel để không bị che khuất ở mọi độ phân giải
             pnlTopBar = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 60,
+                Height = 56,
                 BackColor = Color.White,
-                Padding = new Padding(24, 0, 24, 0)
+                Padding = new Padding(18, 0, 18, 0)
             };
+
+            TableLayoutPanel tblTopBar = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            tblTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblTopBar.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             lblCurrentPageTitle = new Label
             {
                 Text = "TRANG CHỦ HỆ THỐNG",
-                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59),
-                AutoSize = true,
-                Location = new Point(24, 16)
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
             };
 
             lblSessionDetails = new Label
             {
                 Text = string.Empty,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(100, 116, 139),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                AutoSize = true,
+                Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,
-                Location = new Point(460, 18),
-                Size = new Size(520, 26)
+                Padding = new Padding(12, 0, 0, 0)
             };
 
-            pnlTopBar.Controls.Add(lblCurrentPageTitle);
-            pnlTopBar.Controls.Add(lblSessionDetails);
+            tblTopBar.Controls.Add(lblCurrentPageTitle, 0, 0);
+            tblTopBar.Controls.Add(lblSessionDetails, 1, 0);
+            pnlTopBar.Controls.Add(tblTopBar);
 
             // 3. Vùng hiển thị nội dung chính (Content Workspace)
             pnlContent = new Panel
             {
                 Dock = DockStyle.Fill,
                 BackColor = Color.FromArgb(241, 245, 249),
-                Padding = new Padding(18)
+                Padding = new Padding(12)
             };
 
             this.Controls.Add(pnlContent);
@@ -235,19 +244,19 @@ namespace TRAC_NGHIEM.Forms
             btnThi.Click += (s, e) => NavigateToModule(btnThi, "7. THI TRẮC NGHIỆM");
         }
 
-        private Button CreateSidebarButton(string text, int top)
+        private Button CreateSidebarButton(string text)
         {
             Button btn = new Button
             {
                 Text = text,
-                Location = new Point(0, top),
-                Size = new Size(260, 42),
+                UseMnemonic = false,
+                Size = new Size(248, 40),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(15, 23, 42),
                 ForeColor = Color.FromArgb(226, 232, 240),
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Regular),
+                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(14, 0, 0, 0),
+                Padding = new Padding(12, 0, 0, 0),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderSize = 0;
@@ -326,7 +335,6 @@ namespace TRAC_NGHIEM.Forms
             btnBoDe.Visible = btnBoDe.Enabled = isGV;
             btnDangKyThi.Visible = btnDangKyThi.Enabled = isGV;
             btnThi.Visible = btnThi.Enabled = !isGV;
-            if (!isGV) btnThi.Location = new Point(0, btnXemKetQua.Bottom + (btnDangKyThi.Top - btnBoDe.Bottom));
 
             // Mục 7b: Xem kết quả (in lại các câu đã thi) cho phép cả Giáo viên và Sinh viên (sinh viên chỉ xem được bài của mình)
             btnXemKetQua.Visible = true;
@@ -484,14 +492,27 @@ namespace TRAC_NGHIEM.Forms
 
             int soCoLogin = soDangHoatDong + soDaVoHieuHoa;
 
-            // 1. Header chào mừng + Nút Làm mới
+            // 1. Header chào mừng + Nút Làm mới (Bố cục TableLayoutPanel co giãn, không bị tràn nút)
             Panel pnlWelcome = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 92,
+                Height = 88,
                 BackColor = Color.White,
-                Padding = new Padding(18, 12, 18, 12)
+                Padding = new Padding(16, 10, 16, 10)
             };
+
+            TableLayoutPanel tblWelcome = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 1
+            };
+            tblWelcome.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblWelcome.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblWelcome.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblWelcome.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            Panel pnlWelcomeText = new Panel { Dock = DockStyle.Fill };
 
             Label lblWelcomeTitle = new Label
             {
@@ -499,31 +520,36 @@ namespace TRAC_NGHIEM.Forms
                     SessionManager.CurrentUser.HoTen,
                     SessionManager.CurrentUser.MaGV,
                     SessionManager.CurrentUser.DatabaseRole),
-                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 12F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(185, 28, 28),
-                Location = new Point(18, 12),
-                AutoSize = true
+                Dock = DockStyle.Top,
+                Height = 28,
+                AutoEllipsis = true
             };
 
             Label lblWelcomeDesc = new Label
             {
                 Text = "Số liệu Tổng quan bên dưới được đối chiếu trực tiếp từ bảng GIAOVIEN kết hợp sys.server_principals, sys.database_principals và role_GiaoVien.",
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(71, 85, 105),
-                Location = new Point(18, 46),
-                Size = new Size(680, 34)
+                Dock = DockStyle.Fill
             };
+
+            pnlWelcomeText.Controls.Add(lblWelcomeDesc);
+            pnlWelcomeText.Controls.Add(lblWelcomeTitle);
 
             Button btnRefreshOverview = new Button
             {
                 Text = "Làm mới Tổng quan",
-                Size = new Size(155, 36),
-                Location = new Point(710, 26),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                UseMnemonic = false,
+                Size = new Size(152, 36),
+                Margin = new Padding(8, 16, 4, 0),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btnRefreshOverview.FlatAppearance.BorderSize = 0;
@@ -532,22 +558,22 @@ namespace TRAC_NGHIEM.Forms
             Button btnOpenAccountMgr = new Button
             {
                 Text = "Mở Quản lý TK Login",
-                Size = new Size(165, 36),
-                Location = new Point(875, 26),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                UseMnemonic = false,
+                Size = new Size(162, 36),
+                Margin = new Padding(4, 16, 0, 0),
                 BackColor = Color.FromArgb(22, 163, 74),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btnOpenAccountMgr.FlatAppearance.BorderSize = 0;
             btnOpenAccountMgr.Click += (s, e) => NavigateToModule(btnTaoTaiKhoan, "QUẢN LÝ TÀI KHOẢN GIẢNG VIÊN (SQL LOGIN)");
 
-            pnlWelcome.Controls.Add(lblWelcomeTitle);
-            pnlWelcome.Controls.Add(lblWelcomeDesc);
-            pnlWelcome.Controls.Add(btnRefreshOverview);
-            pnlWelcome.Controls.Add(btnOpenAccountMgr);
+            tblWelcome.Controls.Add(pnlWelcomeText, 0, 0);
+            tblWelcome.Controls.Add(btnRefreshOverview, 1, 0);
+            tblWelcome.Controls.Add(btnOpenAccountMgr, 2, 0);
+            pnlWelcome.Controls.Add(tblWelcome);
 
             // 2. Hàng 5 thẻ số liệu Tổng quan Giáo viên & SQL Login (Theo đúng Mục VII)
             TableLayoutPanel tblCards = new TableLayoutPanel
@@ -575,12 +601,13 @@ namespace TRAC_NGHIEM.Forms
             {
                 Dock = DockStyle.Fill,
                 Orientation = Orientation.Horizontal,
+                Size = new Size(1000, 440),
                 SplitterDistance = 215
             };
 
             GroupBox grpTeacherLogins = new GroupBox
             {
-                Text = "Danh sách đối chiếu Giáo viên & SQL Server Login (Bao gồm GV-8-4)",
+                Text = "Danh sách đối chiếu Giáo viên && SQL Server Login (Bao gồm GV-8-4)",
                 Dock = DockStyle.Fill,
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
@@ -687,40 +714,54 @@ namespace TRAC_NGHIEM.Forms
             Panel pnlInfo = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 125,
+                Height = 118,
                 BackColor = Color.White,
-                Padding = new Padding(20)
+                Padding = new Padding(18, 12, 18, 12)
             };
+
+            TableLayoutPanel tblSvInfo = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            tblSvInfo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblSvInfo.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblSvInfo.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            Panel pnlSvText = new Panel { Dock = DockStyle.Fill };
 
             Label lblSvHeader = new Label
             {
                 Text = string.Format("Sinh viên: {0}  |  SQL Login (MASV): {1}  |  Lớp: {2} - {3}",
                     sv.HoTen, sv.MaSV, sv.MaLop, sv.TenLop),
-                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 12F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 64, 175),
-                Location = new Point(20, 16),
-                AutoSize = true
+                Dock = DockStyle.Top,
+                Height = 28,
+                AutoEllipsis = true
             };
 
             Label lblSvNote = new Label
             {
-                Text = "Phân quyền bảo mật (SQL Role: role_SinhVien): Tài khoản Sinh viên chỉ được phép xem lịch thi của lớp mình và kết quả điểm thi cá nhân.\n" +
-                       "Toàn bộ chức năng Quản trị dữ liệu nền (Môn học, Lớp, Sinh viên, Giáo viên, Quản lý Login, Backup/Restore) bị chặn ở cả giao diện C# và SQL Server.",
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
+                Text = "Phân quyền bảo mật (SQL Role: role_SinhVien): Tài khoản Sinh viên chỉ được phép xem lịch thi của lớp mình và kết quả điểm thi cá nhân. " +
+                       "Toàn bộ chức năng Quản trị dữ liệu nền bị chặn ở cả giao diện C# và SQL Server.",
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(71, 85, 105),
-                Location = new Point(20, 52),
-                Size = new Size(920, 52)
+                Dock = DockStyle.Fill
             };
 
-            pnlInfo.Controls.Add(lblSvHeader);
-            pnlInfo.Controls.Add(lblSvNote);
+            pnlSvText.Controls.Add(lblSvNote);
+            pnlSvText.Controls.Add(lblSvHeader);
 
             Button btnOpen7b = new Button
             {
                 Text = "Mở Mục 7b: In lại các câu đã thi",
-                Size = new Size(235, 36),
-                Location = new Point(730, 12),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                UseMnemonic = false,
+                Size = new Size(235, 38),
+                Margin = new Padding(12, 20, 0, 0),
                 BackColor = Color.FromArgb(185, 28, 28),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -729,12 +770,16 @@ namespace TRAC_NGHIEM.Forms
             };
             btnOpen7b.FlatAppearance.BorderSize = 0;
             btnOpen7b.Click += (s, e) => NavigateToModule(btnXemKetQua, "7b. XEM KẾT QUẢ & IN LẠI CÁC CÂU ĐÃ THI");
-            pnlInfo.Controls.Add(btnOpen7b);
+
+            tblSvInfo.Controls.Add(pnlSvText, 0, 0);
+            tblSvInfo.Controls.Add(btnOpen7b, 1, 0);
+            pnlInfo.Controls.Add(tblSvInfo);
 
             SplitContainer split = new SplitContainer
             {
                 Dock = DockStyle.Fill,
                 Orientation = Orientation.Horizontal,
+                Size = new Size(1000, 440),
                 SplitterDistance = 210
             };
 
@@ -788,6 +833,8 @@ namespace TRAC_NGHIEM.Forms
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
+                ColumnHeadersHeight = 34,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
             dgv.RowTemplate.Height = 30;

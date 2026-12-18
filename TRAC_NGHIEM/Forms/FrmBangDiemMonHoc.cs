@@ -57,33 +57,55 @@ namespace TRAC_NGHIEM.Forms
 
         private void InitializeComponent()
         {
+            this.Size = new Size(1000, 620);
             this.BackColor = Color.FromArgb(241, 245, 249);
             this.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
             this.Padding = new Padding(4);
 
-            // 1. Thanh công cụ lọc Lớp - Môn học - Lần thi
+            // 1. Thanh công cụ lọc Lớp - Môn học - Lần thi (TableLayoutPanel co giãn hiển thị đủ 100% nút)
             pnlFilter = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 72,
+                Height = 62,
                 BackColor = Color.White,
-                Padding = new Padding(14, 10, 14, 10)
+                Padding = new Padding(12, 10, 12, 10)
             };
+
+            TableLayoutPanel tblFilter = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 9,
+                RowCount = 1
+            };
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82F));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             lblLop = new Label
             {
                 Text = "Lớp:",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59),
-                Location = new Point(14, 24),
-                AutoSize = true
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 0, 4, 0)
             };
 
             cboLop = new ComboBox
             {
-                Location = new Point(54, 20),
-                Size = new Size(215, 30),
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Margin = new Padding(0, 4, 10, 4),
                 DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownWidth = 260,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
             cboLop.SelectedIndexChanged += (s, e) => KetXuatBangDiem();
@@ -91,17 +113,21 @@ namespace TRAC_NGHIEM.Forms
             lblMonHoc = new Label
             {
                 Text = "Môn học:",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59),
-                Location = new Point(280, 24),
-                AutoSize = true
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 0, 4, 0)
             };
 
             cboMonHoc = new ComboBox
             {
-                Location = new Point(352, 20),
-                Size = new Size(225, 30),
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Margin = new Padding(0, 4, 10, 4),
                 DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownWidth = 280,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
             cboMonHoc.SelectedIndexChanged += (s, e) => KetXuatBangDiem();
@@ -109,16 +135,19 @@ namespace TRAC_NGHIEM.Forms
             lblLanThi = new Label
             {
                 Text = "Lần:",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59),
-                Location = new Point(588, 24),
-                AutoSize = true
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 0, 4, 0)
             };
 
             cboLanThi = new ComboBox
             {
-                Location = new Point(626, 20),
-                Size = new Size(80, 30),
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Margin = new Padding(0, 4, 8, 4),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
@@ -130,8 +159,10 @@ namespace TRAC_NGHIEM.Forms
             btnXemBangDiem = new Button
             {
                 Text = "Kết xuất",
-                Location = new Point(716, 18),
-                Size = new Size(88, 34),
+                UseMnemonic = false,
+                Size = new Size(86, 34),
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 2, 6, 2),
                 BackColor = Color.FromArgb(22, 163, 74),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -144,8 +175,10 @@ namespace TRAC_NGHIEM.Forms
             btnInReport = new Button
             {
                 Text = "In / Xem trước Report",
-                Location = new Point(810, 18),
-                Size = new Size(155, 34),
+                UseMnemonic = false,
+                Size = new Size(152, 34),
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 2, 6, 2),
                 BackColor = Color.FromArgb(185, 28, 28),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -158,8 +191,10 @@ namespace TRAC_NGHIEM.Forms
             btnXuatHtml = new Button
             {
                 Text = "Xuất HTML",
-                Location = new Point(970, 18),
-                Size = new Size(86, 34),
+                UseMnemonic = false,
+                Size = new Size(92, 34),
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 2, 0, 2),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -169,61 +204,73 @@ namespace TRAC_NGHIEM.Forms
             btnXuatHtml.FlatAppearance.BorderSize = 0;
             btnXuatHtml.Click += BtnXuatHtml_Click;
 
-            pnlFilter.Controls.AddRange(new Control[]
-            {
-                lblLop, cboLop, lblMonHoc, cboMonHoc, lblLanThi, cboLanThi,
-                btnXemBangDiem, btnInReport, btnXuatHtml
-            });
+            tblFilter.Controls.Add(lblLop, 0, 0);
+            tblFilter.Controls.Add(cboLop, 1, 0);
+            tblFilter.Controls.Add(lblMonHoc, 2, 0);
+            tblFilter.Controls.Add(cboMonHoc, 3, 0);
+            tblFilter.Controls.Add(lblLanThi, 4, 0);
+            tblFilter.Controls.Add(cboLanThi, 5, 0);
+            tblFilter.Controls.Add(btnXemBangDiem, 6, 0);
+            tblFilter.Controls.Add(btnInReport, 7, 0);
+            tblFilter.Controls.Add(btnXuatHtml, 8, 0);
+            pnlFilter.Controls.Add(tblFilter);
 
             // 2. Tiêu đề Mẫu Bảng điểm Học viện Công nghệ Bưu chính Viễn thông (PTIT)
             pnlReportHeader = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 128,
+                Height = 124,
                 BackColor = Color.White,
-                Padding = new Padding(18, 10, 18, 10)
+                Padding = new Padding(18, 8, 18, 8)
             };
 
             lblSchoolTitle = new Label
             {
                 Text = "HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG (PTIT)  -  PHÒNG KHẢO THÍ & ĐẢM BẢO CHẤT LƯỢNG",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(100, 116, 139),
-                Location = new Point(18, 10),
-                AutoSize = true
+                Dock = DockStyle.Top,
+                Height = 22,
+                AutoEllipsis = true
             };
 
             lblReportMainTitle = new Label
             {
                 Text = "BẢNG ĐIỂM THI HẾT MÔN",
-                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(185, 28, 28),
-                Location = new Point(18, 34),
-                AutoSize = true
+                Dock = DockStyle.Top,
+                Height = 30
             };
 
             lblSubInfo = new Label
             {
                 Text = "Lớp: ---   |   Môn học: ---   |   Lần thi: 1",
-                Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 10.25F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59),
-                Location = new Point(18, 66),
-                Size = new Size(960, 24)
+                Dock = DockStyle.Top,
+                Height = 26,
+                AutoEllipsis = true
             };
 
             lblSummaryMetrics = new Label
             {
                 Text = "Tổng số SV: 0   |   Đã dự thi: 0   |   Chưa thi: 0   |   Điểm TB: 0.0   |   Số SV Đạt (>= 5.0): 0",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(22, 101, 52),
-                Location = new Point(18, 94),
-                Size = new Size(960, 24)
+                Dock = DockStyle.Top,
+                Height = 24,
+                AutoEllipsis = true
             };
 
-            pnlReportHeader.Controls.AddRange(new Control[]
-            {
-                lblSchoolTitle, lblReportMainTitle, lblSubInfo, lblSummaryMetrics
-            });
+            pnlReportHeader.Controls.Add(lblSummaryMetrics);
+            pnlReportHeader.Controls.Add(lblSubInfo);
+            pnlReportHeader.Controls.Add(lblReportMainTitle);
+            pnlReportHeader.Controls.Add(lblSchoolTitle);
 
             // 3. Bảng điểm chi tiết của lớp
             grpBangDiem = new GroupBox
@@ -248,6 +295,8 @@ namespace TRAC_NGHIEM.Forms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
+                ColumnHeadersHeight = 35,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(15, 23, 42)
             };

@@ -56,6 +56,7 @@ namespace TRAC_NGHIEM.Forms
 
         private void InitializeComponent()
         {
+            this.Size = new Size(1000, 620);
             this.BackColor = Color.FromArgb(241, 245, 249);
             this.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
             this.Padding = new Padding(4);
@@ -64,7 +65,10 @@ namespace TRAC_NGHIEM.Forms
             {
                 Dock = DockStyle.Fill,
                 Orientation = Orientation.Vertical,
-                SplitterDistance = 395,
+                Size = new Size(1000, 620),
+                Panel1MinSize = 340,
+                Panel2MinSize = 360,
+                SplitterDistance = 376,
                 SplitterWidth = 8
             };
 
@@ -73,48 +77,54 @@ namespace TRAC_NGHIEM.Forms
             {
                 Text = "Tạo / Thu hồi SQL Server Login cho Giáo viên",
                 Dock = DockStyle.Fill,
+                Size = new Size(376, 612),
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(185, 28, 28),
-                Padding = new Padding(16, 26, 16, 16)
+                Padding = new Padding(14, 26, 14, 14)
             };
 
-            lblChonGV = CreateFieldLabel("1. Chọn Giáo viên (Tất cả giảng viên):", 18, 34);
+            lblChonGV = CreateFieldLabel("1. Chọn Giáo viên (Tất cả giảng viên):", 16, 34);
             cboGiangVien = new ComboBox
             {
-                Location = new Point(18, 58),
-                Size = new Size(350, 30),
+                Location = new Point(16, 58),
+                Size = new Size(340, 30),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownWidth = 380,
                 Font = new Font("Segoe UI", 10F, FontStyle.Regular)
             };
             cboGiangVien.SelectedIndexChanged += CboGiangVien_SelectedIndexChanged;
 
-            lblUsername = CreateFieldLabel("2. Tên SQL Login (Mặc định = MAGV):", 18, 102);
+            lblUsername = CreateFieldLabel("2. Tên SQL Login (Mặc định = MAGV):", 16, 102);
             txtUsername = new TextBox
             {
-                Location = new Point(18, 126),
-                Size = new Size(350, 30),
+                Location = new Point(16, 126),
+                Size = new Size(340, 30),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 MaxLength = 8,
                 ReadOnly = true,
                 BackColor = Color.FromArgb(241, 245, 249),
                 Font = new Font("Segoe UI", 10.5F, FontStyle.Bold)
             };
 
-            lblPassword = CreateFieldLabel("3. Mật khẩu SQL Login (Tối thiểu 6 ký tự):", 18, 170);
+            lblPassword = CreateFieldLabel("3. Mật khẩu SQL Login (Tối thiểu 6 ký tự):", 16, 170);
             txtPassword = new TextBox
             {
-                Location = new Point(18, 194),
-                Size = new Size(350, 30),
+                Location = new Point(16, 194),
+                Size = new Size(340, 30),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 MaxLength = 128,
                 UseSystemPasswordChar = true,
                 Font = new Font("Segoe UI", 10.5F, FontStyle.Regular)
             };
 
-            lblConfirmPassword = CreateFieldLabel("4. Xác nhận mật khẩu:", 18, 238);
+            lblConfirmPassword = CreateFieldLabel("4. Xác nhận mật khẩu:", 16, 238);
             txtConfirmPassword = new TextBox
             {
-                Location = new Point(18, 262),
-                Size = new Size(350, 30),
+                Location = new Point(16, 262),
+                Size = new Size(340, 30),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 MaxLength = 128,
                 UseSystemPasswordChar = true,
                 Font = new Font("Segoe UI", 10.5F, FontStyle.Regular)
@@ -124,8 +134,8 @@ namespace TRAC_NGHIEM.Forms
             {
                 Text = "Hiển thị mật khẩu đang nhập",
                 Checked = false,
-                Location = new Point(18, 304),
-                Size = new Size(300, 24),
+                Location = new Point(16, 304),
+                Size = new Size(280, 24),
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(71, 85, 105)
             };
@@ -135,15 +145,27 @@ namespace TRAC_NGHIEM.Forms
                 txtConfirmPassword.UseSystemPasswordChar = !chkShowPass.Checked;
             };
 
+            TableLayoutPanel tblActionButtons = new TableLayoutPanel
+            {
+                Location = new Point(16, 340),
+                Size = new Size(340, 44),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            tblActionButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62F));
+            tblActionButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
+            tblActionButtons.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
             btnTaoTaiKhoan = new Button
             {
                 Text = "TẠO TÀI KHOẢN",
-                Location = new Point(18, 342),
-                Size = new Size(210, 44),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 6, 0),
                 BackColor = Color.FromArgb(22, 163, 74),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btnTaoTaiKhoan.FlatAppearance.BorderSize = 0;
@@ -152,16 +174,19 @@ namespace TRAC_NGHIEM.Forms
             btnLamMoi = new Button
             {
                 Text = "LÀM MỚI",
-                Location = new Point(238, 342),
-                Size = new Size(130, 44),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(4, 0, 0, 0),
                 BackColor = Color.FromArgb(100, 116, 139),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btnLamMoi.FlatAppearance.BorderSize = 0;
             btnLamMoi.Click += (s, e) => LoadData();
+
+            tblActionButtons.Controls.Add(btnTaoTaiKhoan, 0, 0);
+            tblActionButtons.Controls.Add(btnLamMoi, 1, 0);
 
             lblNotePolicy = new Label
             {
@@ -170,9 +195,11 @@ namespace TRAC_NGHIEM.Forms
                        "• Username luôn bằng MAGV và được gán vào role_GiaoVien.\n" +
                        "• Chọn GV chưa có tài khoản -> Nút [TẠO TÀI KHOẢN].\n" +
                        "• Chọn GV đã có tài khoản -> Nút tự chuyển sang [THU HỒI TÀI KHOẢN].",
-                Location = new Point(18, 400),
-                Size = new Size(350, 140),
-                Font = new Font("Segoe UI", 9F, FontStyle.Italic),
+                UseMnemonic = false,
+                Location = new Point(16, 396),
+                Size = new Size(340, 135),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Font = new Font("Segoe UI", 8.8F, FontStyle.Italic),
                 ForeColor = Color.FromArgb(71, 85, 105)
             };
 
@@ -180,7 +207,7 @@ namespace TRAC_NGHIEM.Forms
             {
                 lblChonGV, cboGiangVien, lblUsername, txtUsername,
                 lblPassword, txtPassword, lblConfirmPassword, txtConfirmPassword,
-                chkShowPass, btnTaoTaiKhoan, btnLamMoi, lblNotePolicy
+                chkShowPass, tblActionButtons, lblNotePolicy
             });
 
             splitLayout.Panel1.Controls.Add(grpCreateAccount);
@@ -188,7 +215,7 @@ namespace TRAC_NGHIEM.Forms
             // 2. Khung bên phải: Danh sách Giáo viên & Trạng thái SQL Server Login
             grpExistingAccounts = new GroupBox
             {
-                Text = "Danh sách Giáo viên & Trạng thái SQL Server Login",
+                Text = "Danh sách Giáo viên && Trạng thái SQL Server Login",
                 Dock = DockStyle.Fill,
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
@@ -276,6 +303,8 @@ namespace TRAC_NGHIEM.Forms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
+                ColumnHeadersHeight = 35,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(15, 23, 42)
             };
@@ -305,8 +334,11 @@ namespace TRAC_NGHIEM.Forms
             return new Label
             {
                 Text = text,
+                UseMnemonic = false,
                 Location = new Point(x, y),
-                Size = new Size(350, 22),
+                Size = new Size(340, 22),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                AutoEllipsis = true,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(51, 65, 85)
             };

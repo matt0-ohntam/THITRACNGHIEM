@@ -97,6 +97,7 @@ namespace TRAC_NGHIEM.Forms
 
         private void InitializeComponent()
         {
+            this.Size = new Size(1000, 640);
             this.BackColor = Color.FromArgb(241, 245, 249);
             this.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
 
@@ -104,8 +105,20 @@ namespace TRAC_NGHIEM.Forms
             {
                 Dock = DockStyle.Fill,
                 Orientation = Orientation.Horizontal,
-                SplitterDistance = 245,
+                Size = new Size(1000, 640),
+                Panel1MinSize = 190,
+                Panel2MinSize = 230,
+                SplitterDistance = 260,
                 SplitterWidth = 6
+            };
+            bool splitInitialized = false;
+            this.Resize += (s, e) =>
+            {
+                if (!splitInitialized && splitMasterDetail.Height > 450)
+                {
+                    splitInitialized = true;
+                    splitMasterDetail.SplitterDistance = Math.Max(235, (int)(splitMasterDetail.Height * 0.43));
+                }
             };
 
             // =========================================================================
@@ -118,65 +131,133 @@ namespace TRAC_NGHIEM.Forms
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(185, 28, 28),
-                Padding = new Padding(10)
+                Padding = new Padding(8)
             };
 
             pnlLopTop = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 82,
-                BackColor = Color.FromArgb(248, 250, 252)
+                Height = 96,
+                BackColor = Color.FromArgb(248, 250, 252),
+                Padding = new Padding(6, 4, 6, 4)
             };
+
+            TableLayoutPanel tblLopTop = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2
+            };
+            tblLopTop.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblLopTop.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+            tblLopTop.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+
+            // Hàng 1 Master: Mã lớp & Tên lớp (Không đè nhãn lên nhau)
+            TableLayoutPanel tblLopInputs = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 2,
+                Margin = new Padding(0)
+            };
+            tblLopInputs.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180F));
+            tblLopInputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblLopInputs.RowStyles.Add(new RowStyle(SizeType.Absolute, 19F));
+            tblLopInputs.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
 
             lblMaLop = new Label
             {
                 Text = "Mã lớp (MALOP - In hoa):",
-                Location = new Point(10, 10),
-                Size = new Size(165, 20),
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 8.8F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(51, 65, 85)
             };
 
             txtMaLop = new TextBox
             {
-                Location = new Point(10, 32),
-                Size = new Size(135, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 12, 1),
                 MaxLength = 8,
                 CharacterCasing = CharacterCasing.Upper,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold)
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
             };
 
             lblTenLop = new Label
             {
                 Text = "Tên lớp (TENLOP - Không trùng):",
-                Location = new Point(158, 10),
-                Size = new Size(230, 20),
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 8.8F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(51, 65, 85)
             };
 
             txtTenLop = new TextBox
             {
-                Location = new Point(158, 32),
-                Size = new Size(235, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 0, 1),
                 MaxLength = 40,
-                Font = new Font("Segoe UI", 10F, FontStyle.Regular)
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Regular)
             };
 
-            btnThemLop = CreateSmallButton("Thêm Lớp", Color.FromArgb(22, 163, 74), 408, 28, 86);
-            btnSuaLop = CreateSmallButton("Sửa Lớp", Color.FromArgb(37, 99, 235), 498, 28, 80);
-            btnXoaLop = CreateSmallButton("Xóa Lớp", Color.FromArgb(220, 38, 38), 582, 28, 80);
-            btnGhiLop = CreateSmallButton("Ghi Lớp", Color.FromArgb(217, 119, 6), 666, 28, 82);
-            btnHuyLop = CreateSmallButton("Làm mới", Color.FromArgb(100, 116, 139), 752, 28, 80);
+            tblLopInputs.Controls.Add(lblMaLop, 0, 0);
+            tblLopInputs.Controls.Add(lblTenLop, 1, 0);
+            tblLopInputs.Controls.Add(txtMaLop, 0, 1);
+            tblLopInputs.Controls.Add(txtTenLop, 1, 1);
+
+            // Hàng 2 Master: Đầy đủ các nút chức năng + Tìm kiếm Lớp co giãn
+            TableLayoutPanel tblLopActions = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 8,
+                RowCount = 1,
+                Margin = new Padding(0, 2, 0, 0)
+            };
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblLopActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblLopActions.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            btnThemLop = CreateSmallButton("Thêm Lớp", Color.FromArgb(22, 163, 74), 90);
+            btnSuaLop = CreateSmallButton("Sửa Lớp", Color.FromArgb(37, 99, 235), 84);
+            btnXoaLop = CreateSmallButton("Xóa Lớp", Color.FromArgb(220, 38, 38), 84);
+            btnGhiLop = CreateSmallButton("Ghi Lớp", Color.FromArgb(217, 119, 6), 84);
+            btnHuyLop = CreateSmallButton("Làm mới", Color.FromArgb(100, 116, 139), 84);
+
+            Label lblTimLopHint = new Label
+            {
+                Text = "Tìm lớp:",
+                UseMnemonic = false,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(14, 0, 4, 0),
+                Font = new Font("Segoe UI", 8.8F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(51, 65, 85)
+            };
 
             txtTimLop = new TextBox
             {
-                Location = new Point(844, 31),
-                Size = new Size(105, 26),
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Margin = new Padding(2, 4, 6, 4),
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
+            txtTimLop.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    BtnTimLop_Click(s, e);
+                }
+            };
 
-            btnTimLop = CreateSmallButton("Tìm Lớp", Color.FromArgb(15, 23, 42), 953, 28, 75);
+            btnTimLop = CreateSmallButton("Tìm Lớp", Color.FromArgb(15, 23, 42), 84);
+            btnTimLop.Margin = new Padding(0, 2, 0, 2);
 
             btnThemLop.Click += BtnThemLop_Click;
             btnSuaLop.Click += BtnSuaLop_Click;
@@ -185,12 +266,18 @@ namespace TRAC_NGHIEM.Forms
             btnHuyLop.Click += BtnHuyLop_Click;
             btnTimLop.Click += BtnTimLop_Click;
 
-            pnlLopTop.Controls.AddRange(new Control[]
-            {
-                lblMaLop, txtMaLop, lblTenLop, txtTenLop,
-                btnThemLop, btnSuaLop, btnXoaLop, btnGhiLop, btnHuyLop,
-                txtTimLop, btnTimLop
-            });
+            tblLopActions.Controls.Add(btnThemLop, 0, 0);
+            tblLopActions.Controls.Add(btnSuaLop, 1, 0);
+            tblLopActions.Controls.Add(btnXoaLop, 2, 0);
+            tblLopActions.Controls.Add(btnGhiLop, 3, 0);
+            tblLopActions.Controls.Add(btnHuyLop, 4, 0);
+            tblLopActions.Controls.Add(lblTimLopHint, 5, 0);
+            tblLopActions.Controls.Add(txtTimLop, 6, 0);
+            tblLopActions.Controls.Add(btnTimLop, 7, 0);
+
+            tblLopTop.Controls.Add(tblLopInputs, 0, 0);
+            tblLopTop.Controls.Add(tblLopActions, 0, 1);
+            pnlLopTop.Controls.Add(tblLopTop);
 
             dgvLop = new DataGridView
             {
@@ -204,9 +291,12 @@ namespace TRAC_NGHIEM.Forms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
+                ColumnHeadersHeight = 34,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(15, 23, 42)
             };
+            dgvLop.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             dgvLop.RowTemplate.Height = 28;
             dgvLop.SelectionChanged += DgvLop_SelectionChanged;
 
@@ -224,86 +314,145 @@ namespace TRAC_NGHIEM.Forms
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 64, 175),
-                Padding = new Padding(10)
+                Padding = new Padding(8)
             };
 
             pnlSvInputAndButtons = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 132,
-                BackColor = Color.FromArgb(248, 250, 252)
+                Height = 118,
+                BackColor = Color.FromArgb(248, 250, 252),
+                Padding = new Padding(6, 4, 6, 4)
             };
 
-            // Hàng 1: Các ô nhập thông tin Sinh viên
-            lblMaSV = CreateFieldLabel("Mã SV (MASV):", 10, 8, 110);
+            TableLayoutPanel tblSvTop = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3
+            };
+            tblSvTop.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblSvTop.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+            tblSvTop.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
+            tblSvTop.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
+
+            // Hàng 1 Subform: 6 cột thông tin Sinh viên co giãn theo tỷ lệ %
+            TableLayoutPanel tblSvFields = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 6,
+                RowCount = 2,
+                Margin = new Padding(0)
+            };
+            tblSvFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 13F));
+            tblSvFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 21F));
+            tblSvFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 12F));
+            tblSvFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15F));
+            tblSvFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23F));
+            tblSvFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16F));
+            tblSvFields.RowStyles.Add(new RowStyle(SizeType.Absolute, 19F));
+            tblSvFields.RowStyles.Add(new RowStyle(SizeType.Absolute, 27F));
+
+            lblMaSV = CreateFieldLabel("Mã SV (MASV):");
             txtMaSV = new TextBox
             {
-                Location = new Point(10, 28),
-                Size = new Size(110, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 8, 1),
                 MaxLength = 8,
                 CharacterCasing = CharacterCasing.Upper,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
             };
 
-            lblHoSV = CreateFieldLabel("Họ và tên đệm (HO):", 130, 8, 175);
+            lblHoSV = CreateFieldLabel("Họ và tên đệm (HO):");
             txtHoSV = new TextBox
             {
-                Location = new Point(130, 28),
-                Size = new Size(185, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 8, 1),
                 MaxLength = 40,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
 
-            lblTenSV = CreateFieldLabel("Tên (TEN):", 325, 8, 95);
+            lblTenSV = CreateFieldLabel("Tên (TEN):");
             txtTenSV = new TextBox
             {
-                Location = new Point(325, 28),
-                Size = new Size(105, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 8, 1),
                 MaxLength = 10,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
 
-            lblNgaySinh = CreateFieldLabel("Ngày sinh:", 440, 8, 120);
+            lblNgaySinh = CreateFieldLabel("Ngày sinh:");
             dtpNgaySinh = new DateTimePicker
             {
-                Location = new Point(440, 28),
-                Size = new Size(130, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 8, 1),
                 Format = DateTimePickerFormat.Custom,
                 CustomFormat = "dd/MM/yyyy",
                 Value = new DateTime(2004, 1, 1),
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
 
-            lblDiaChiSV = CreateFieldLabel("Địa chỉ (DIACHI):", 580, 8, 195);
+            lblDiaChiSV = CreateFieldLabel("Địa chỉ (DIACHI):");
             txtDiaChiSV = new TextBox
             {
-                Location = new Point(580, 28),
-                Size = new Size(215, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 8, 1),
                 MaxLength = 40,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
 
-            lblLopCuaSV = CreateFieldLabel("Lớp (MALOP):", 805, 8, 150);
+            lblLopCuaSV = CreateFieldLabel("Lớp (MALOP):");
             cboMaLopSV = new ComboBox
             {
-                Location = new Point(805, 28),
-                Size = new Size(175, 26),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 1, 0, 1),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
             };
 
-            // Hàng 2: Các nút thao tác riêng cho Sinh viên + Tìm kiếm Sinh viên
-            btnThemSV = CreateSmallButton("Thêm SV", Color.FromArgb(22, 163, 74), 10, 68, 92);
-            btnSuaSV = CreateSmallButton("Hiệu chỉnh SV", Color.FromArgb(37, 99, 235), 108, 68, 110);
-            btnXoaSV = CreateSmallButton("Xóa SV", Color.FromArgb(220, 38, 38), 224, 68, 86);
-            btnGhiSV = CreateSmallButton("Ghi SV", Color.FromArgb(217, 119, 6), 316, 68, 86);
-            btnPhucHoiSV = CreateSmallButton("Phục hồi SV", Color.FromArgb(124, 58, 237), 408, 68, 102);
-            btnLamMoiSV = CreateSmallButton("Làm mới SV", Color.FromArgb(100, 116, 139), 516, 68, 96);
+            tblSvFields.Controls.Add(lblMaSV, 0, 0);
+            tblSvFields.Controls.Add(lblHoSV, 1, 0);
+            tblSvFields.Controls.Add(lblTenSV, 2, 0);
+            tblSvFields.Controls.Add(lblNgaySinh, 3, 0);
+            tblSvFields.Controls.Add(lblDiaChiSV, 4, 0);
+            tblSvFields.Controls.Add(lblLopCuaSV, 5, 0);
+
+            tblSvFields.Controls.Add(txtMaSV, 0, 1);
+            tblSvFields.Controls.Add(txtHoSV, 1, 1);
+            tblSvFields.Controls.Add(txtTenSV, 2, 1);
+            tblSvFields.Controls.Add(dtpNgaySinh, 3, 1);
+            tblSvFields.Controls.Add(txtDiaChiSV, 4, 1);
+            tblSvFields.Controls.Add(cboMaLopSV, 5, 1);
+
+            // Hàng 2 Subform: Các nút thao tác riêng cho Sinh viên + Tìm kiếm Sinh viên co giãn không tràn lề
+            TableLayoutPanel tblSvActions = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 9,
+                RowCount = 1,
+                Margin = new Padding(0, 2, 0, 0)
+            };
+            for (int i = 0; i < 6; i++)
+            {
+                tblSvActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            }
+            tblSvActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblSvActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblSvActions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblSvActions.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            btnThemSV = CreateSmallButton("Thêm SV", Color.FromArgb(22, 163, 74), 82);
+            btnSuaSV = CreateSmallButton("Hiệu chỉnh SV", Color.FromArgb(37, 99, 235), 102);
+            btnXoaSV = CreateSmallButton("Xóa SV", Color.FromArgb(220, 38, 38), 74);
+            btnGhiSV = CreateSmallButton("Ghi SV", Color.FromArgb(217, 119, 6), 74);
+            btnPhucHoiSV = CreateSmallButton("Phục hồi SV", Color.FromArgb(124, 58, 237), 92);
+            btnLamMoiSV = CreateSmallButton("Làm mới SV", Color.FromArgb(100, 116, 139), 90);
 
             txtTimSV = new TextBox
             {
-                Location = new Point(625, 71),
-                Size = new Size(155, 26),
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Margin = new Padding(6, 4, 4, 4),
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
             txtTimSV.KeyDown += (s, e) =>
@@ -315,13 +464,15 @@ namespace TRAC_NGHIEM.Forms
                 }
             };
 
-            btnTimSV = CreateSmallButton("Tìm SV", Color.FromArgb(15, 23, 42), 785, 68, 76);
+            btnTimSV = CreateSmallButton("Tìm SV", Color.FromArgb(15, 23, 42), 72);
 
             chkTimTatCaLop = new CheckBox
             {
                 Text = "Tìm toàn trường",
-                Location = new Point(868, 72),
-                Size = new Size(130, 24),
+                UseMnemonic = false,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(4, 0, 0, 0),
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(51, 65, 85)
             };
@@ -329,8 +480,10 @@ namespace TRAC_NGHIEM.Forms
             lblSvStatus = new Label
             {
                 Text = "Subform: Chọn một lớp ở trên để xem và quản lý danh sách sinh viên của lớp đó.",
-                Location = new Point(10, 106),
-                Size = new Size(960, 20),
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
                 Font = new Font("Segoe UI", 8.8F, FontStyle.Italic),
                 ForeColor = Color.FromArgb(30, 64, 175)
             };
@@ -343,13 +496,20 @@ namespace TRAC_NGHIEM.Forms
             btnLamMoiSV.Click += BtnLamMoiSV_Click;
             btnTimSV.Click += BtnTimSV_Click;
 
-            pnlSvInputAndButtons.Controls.AddRange(new Control[]
-            {
-                lblMaSV, txtMaSV, lblHoSV, txtHoSV, lblTenSV, txtTenSV,
-                lblNgaySinh, dtpNgaySinh, lblDiaChiSV, txtDiaChiSV, lblLopCuaSV, cboMaLopSV,
-                btnThemSV, btnSuaSV, btnXoaSV, btnGhiSV, btnPhucHoiSV, btnLamMoiSV,
-                txtTimSV, btnTimSV, chkTimTatCaLop, lblSvStatus
-            });
+            tblSvActions.Controls.Add(btnThemSV, 0, 0);
+            tblSvActions.Controls.Add(btnSuaSV, 1, 0);
+            tblSvActions.Controls.Add(btnXoaSV, 2, 0);
+            tblSvActions.Controls.Add(btnGhiSV, 3, 0);
+            tblSvActions.Controls.Add(btnPhucHoiSV, 4, 0);
+            tblSvActions.Controls.Add(btnLamMoiSV, 5, 0);
+            tblSvActions.Controls.Add(txtTimSV, 6, 0);
+            tblSvActions.Controls.Add(btnTimSV, 7, 0);
+            tblSvActions.Controls.Add(chkTimTatCaLop, 8, 0);
+
+            tblSvTop.Controls.Add(tblSvFields, 0, 0);
+            tblSvTop.Controls.Add(tblSvActions, 0, 1);
+            tblSvTop.Controls.Add(lblSvStatus, 0, 2);
+            pnlSvInputAndButtons.Controls.Add(tblSvTop);
 
             dgvSinhVien = new DataGridView
             {
@@ -363,9 +523,12 @@ namespace TRAC_NGHIEM.Forms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
+                ColumnHeadersHeight = 34,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(15, 23, 42)
             };
+            dgvSinhVien.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             dgvSinhVien.RowTemplate.Height = 29;
             dgvSinhVien.SelectionChanged += DgvSinhVien_SelectionChanged;
 
@@ -376,29 +539,31 @@ namespace TRAC_NGHIEM.Forms
             this.Controls.Add(splitMasterDetail);
         }
 
-        private Label CreateFieldLabel(string text, int x, int y, int width)
+        private Label CreateFieldLabel(string text)
         {
             return new Label
             {
                 Text = text,
-                Location = new Point(x, y),
-                Size = new Size(width, 18),
-                Font = new Font("Segoe UI", 8.8F, FontStyle.Bold),
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                Font = new Font("Segoe UI", 8.6F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(51, 65, 85)
             };
         }
 
-        private Button CreateSmallButton(string text, Color backColor, int x, int y, int width)
+        private Button CreateSmallButton(string text, Color backColor, int width)
         {
             Button btn = new Button
             {
                 Text = text,
-                Location = new Point(x, y),
+                UseMnemonic = false,
                 Size = new Size(width, 32),
+                Margin = new Padding(0, 2, 5, 2),
                 BackColor = backColor,
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 8.8F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderSize = 0;

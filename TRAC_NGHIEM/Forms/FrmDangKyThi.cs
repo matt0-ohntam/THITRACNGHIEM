@@ -15,17 +15,19 @@ namespace TRAC_NGHIEM.Forms
         public FrmDangKyThi()
         {
             Text = "Chuẩn bị thi"; BackColor = Color.FromArgb(241, 245, 249); Font = new Font("Segoe UI", 10F); Padding = new Padding(4);
-            FlowLayoutPanel bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 140, AutoScroll = true };
-            lop.DropDownStyle = mon.DropDownStyle = level.DropDownStyle = ComboBoxStyle.DropDownList; level.Items.AddRange(new object[] { "A", "B", "C" }); level.SelectedIndex = 0;
+            FlowLayoutPanel bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 104, AutoScroll = true, BackColor = Color.White, Padding = new Padding(8, 6, 8, 6) };
+            lop.DropDownStyle = mon.DropDownStyle = level.DropDownStyle = ComboBoxStyle.DropDownList;
+            lop.DropDownWidth = 240; mon.DropDownWidth = 240;
+            level.Items.AddRange(new object[] { "A", "B", "C" }); level.SelectedIndex = 0;
             lan.Minimum = 1; lan.Maximum = 2; count.Minimum = 10; count.Maximum = 100; minutes.Minimum = 5; minutes.Maximum = 60;
-            date.Format = DateTimePickerFormat.Custom; date.CustomFormat = "dd/MM/yyyy HH:mm"; date.Width = 170;
-            Add(bar, "Mã lớp", lop, 100); Add(bar, "Mã môn", mon, 80); Add(bar, "Trình độ", level, 60); Add(bar, "Lần", lan, 50); Add(bar, "Số câu", count, 60); Add(bar, "Phút", minutes, 60); Add(bar, "Ngày giờ", date, 170);
-            bar.Controls.Add(Button("Kiểm tra số câu", delegate { Check(); })); bar.Controls.Add(Button("Đăng ký", delegate { Save(); })); bar.Controls.Add(Button("Làm mới", delegate { RefreshRows(); }));
-            grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            date.Format = DateTimePickerFormat.Custom; date.CustomFormat = "dd/MM/yyyy HH:mm"; date.Width = 165;
+            Add(bar, "Lớp:", lop, 175); Add(bar, "Môn học:", mon, 175); Add(bar, "Trình độ:", level, 58); Add(bar, "Lần:", lan, 52); Add(bar, "Số câu:", count, 62); Add(bar, "Phút:", minutes, 58); Add(bar, "Ngày giờ:", date, 165);
+            bar.Controls.Add(Button("Kiểm tra số câu", Color.FromArgb(37, 99, 235), delegate { Check(); })); bar.Controls.Add(Button("Đăng ký", Color.FromArgb(22, 163, 74), delegate { Save(); })); bar.Controls.Add(Button("Làm mới", Color.FromArgb(100, 116, 139), delegate { RefreshRows(); }));
+            grid.Dock = DockStyle.Fill; grid.BackgroundColor = Color.White; grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.RowHeadersVisible = false; grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing; grid.ColumnHeadersHeight = 34; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             Controls.Add(grid); Controls.Add(bar); Load += delegate { Run(delegate { lop.DisplayMember = "TENLOP"; lop.ValueMember = "MALOP"; lop.DataSource = new LopBLL().LayDanhSachLop(); mon.DisplayMember = "TENMH"; mon.ValueMember = "MAMH"; mon.DataSource = new MonHocBLL().LayDanhSachMonHoc(); }); RefreshRows(); };
         }
-        private static void Add(FlowLayoutPanel p, string label, Control control, int width) { p.Controls.Add(new Label { Text = label, AutoSize = true, Padding = new Padding(0, 7, 0, 0) }); control.Width = width; p.Controls.Add(control); }
-        private static Button Button(string text, EventHandler handler) { Button b = new Button { Text = text, AutoSize = true, BackColor = Color.FromArgb(37, 99, 235), ForeColor = Color.White, FlatStyle = FlatStyle.Flat }; b.FlatAppearance.BorderSize = 0; b.Click += handler; return b; }
+        private static void Add(FlowLayoutPanel p, string label, Control control, int width) { p.Controls.Add(new Label { Text = label, UseMnemonic = false, AutoSize = true, Padding = new Padding(2, 7, 0, 0) }); control.Width = width; control.Margin = new Padding(2, 4, 8, 4); p.Controls.Add(control); }
+        private static Button Button(string text, Color backColor, EventHandler handler) { Button b = new Button { Text = text, UseMnemonic = false, AutoSize = true, Height = 32, Padding = new Padding(10, 0, 10, 0), Margin = new Padding(3, 3, 4, 3), BackColor = backColor, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.25F, FontStyle.Bold), Cursor = Cursors.Hand }; b.FlatAppearance.BorderSize = 0; b.Click += handler; return b; }
         private void Run(Action action) { try { action(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Chuẩn bị thi"); } }
         private void RefreshRows() { Run(delegate { grid.DataSource = service.DanhSachDangKy(); }); }
         private void Check() { Run(delegate { var row = service.KiemTra(Convert.ToString(mon.SelectedValue).Trim(), level.Text, (short)count.Value).Rows[0]; MessageBox.Show(string.Format("Cùng trình độ: {0}; thấp hơn: {1}; đủ: {2}", row["SO_CAU_CHINH"], row["SO_CAU_THAP"], Convert.ToBoolean(row["HOP_LE"]) ? "Có" : "Không")); }); }

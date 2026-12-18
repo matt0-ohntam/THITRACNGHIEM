@@ -422,7 +422,15 @@ DENY SELECT,INSERT,UPDATE,DELETE ON dbo.N2_PhienThi TO role_SinhVien;
 DENY SELECT,INSERT,UPDATE,DELETE ON dbo.N2_CauThi TO role_SinhVien;
 DENY EXECUTE ON dbo.N2_ChamNoiBo TO role_SinhVien;
 DENY EXECUTE ON dbo.N2_ChamNoiBo TO role_GiaoVien;
-DENY SELECT,INSERT,UPDATE,DELETE ON dbo.N2_PhienThi TO role_GiaoVien;
+REVOKE SELECT ON dbo.N2_PhienThi FROM role_GiaoVien;
+DENY INSERT,UPDATE,DELETE ON dbo.N2_PhienThi TO role_GiaoVien;
+IF DATABASE_PRINCIPAL_ID(N'user_Cert_QuanLyTaiKhoan') IS NOT NULL
+    GRANT SELECT ON dbo.N2_PhienThi TO [user_Cert_QuanLyTaiKhoan];
+IF CERT_ID(N'cert_QuanLyTaiKhoan_TracNghiem') IS NOT NULL AND OBJECT_ID(N'dbo.sp_CapNhatSinhVien', N'P') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.crypt_properties WHERE major_id = OBJECT_ID(N'dbo.sp_CapNhatSinhVien'))
+        ADD SIGNATURE TO dbo.sp_CapNhatSinhVien BY CERTIFICATE [cert_QuanLyTaiKhoan_TracNghiem] WITH PASSWORD = N'Ptit_Cert_TracNghiem#2026!';
+END;
 DENY SELECT,INSERT,UPDATE,DELETE ON dbo.N2_CauThi TO role_GiaoVien;
 GRANT EXECUTE ON dbo.N2_DanhSachCauHoi TO role_GiaoVien;
 GRANT EXECUTE ON dbo.N2_LuuCauHoi TO role_GiaoVien;

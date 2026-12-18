@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Drawing;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
@@ -27,6 +29,11 @@ namespace TRAC_NGHIEM
                 if (args[0] == "--self-test-all" || args[0] == "--self-test-stage5" || args[0] == "--self-test-stage6")
                 {
                     Environment.ExitCode = RunAll18TestCases() ? 0 : 1;
+                    return;
+                }
+                if (args[0] == "--audit-ui")
+                {
+                    Environment.ExitCode = RunUiLayoutAudit() ? 0 : 1;
                     return;
                 }
             }
@@ -313,6 +320,11 @@ namespace TRAC_NGHIEM
         private static bool TestAllFormsAndButtons(MonHocBLL mhBll, LopBLL lopBll, SinhVienBLL svBll, GiaoVienBLL gvBll, out string summary)
         {
             string msg;
+            mhBll.PhucHoiMonHoc("TEST1", out msg);
+            mhBll.HoanTacThemMonHoc("TEST1", out msg);
+            svBll.PhucHoiSinhVien("SVTEST01", out msg);
+            svBll.HoanTacThemSinhVien("SVTEST01", out msg);
+            lopBll.XoaLop("LOPTEST1", out msg);
 
             // 1. Nghiệp vụ Môn học: Thêm, Sửa, Xóa mềm, Phục hồi, Chặn xóa CSDL, Hoàn tác
             if (!mhBll.ThemMonHoc("TEST1", "Môn học kiểm thử 1", out msg)) { summary = msg; return false; }
@@ -366,6 +378,172 @@ namespace TRAC_NGHIEM
 
             summary = "Tất cả 12 Form (Người 1 + Người 2) và các nút chức năng hoạt động chính xác.";
             return true;
+        }
+
+        private static bool RunUiLayoutAudit()
+        {
+            string reportPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui_audit_report.txt");
+            StringBuilder report = new StringBuilder();
+            TaiKhoanBLL tkBll = new TaiKhoanBLL();
+            TaiKhoan tk;
+            string msg;
+            List<string> issues = new List<string>();
+
+            if (!tkBll.DangNhap("GV001", "123456", out tk, out msg))
+            {
+                File.WriteAllText(reportPath, "LOGIN_FAIL: " + msg, Encoding.UTF8);
+                return false;
+            }
+
+            using (FrmLogin fLogin = new FrmLogin())
+            {
+                fLogin.ShowInTaskbar = false;
+                fLogin.Opacity = 0;
+                fLogin.Show();
+                Application.DoEvents();
+                AuditControlRecursive(fLogin, "FrmLogin", "820x480", issues, report);
+                fLogin.Close();
+            }
+
+            int[][] resolutions = new int[][] { new int[] { 1280, 720 }, new int[] { 1080, 660 } };
+            foreach (int[] res in resolutions)
+            {
+                string resName = res[0] + "x" + res[1];
+                using (FrmMain fMain = new FrmMain())
+                {
+                    fMain.ShowInTaskbar = false;
+                    fMain.Opacity = 0;
+                    fMain.Show();
+                    fMain.WindowState = FormWindowState.Normal;
+                    fMain.MinimumSize = new Size(1000, 600);
+                    fMain.Size = new Size(res[0], res[1]);
+                    fMain.PerformLayout();
+                    Application.DoEvents();
+                    AuditControlRecursive(fMain, "FrmMain+HomeGV", resName, issues, report);
+
+                    Func<Form>[] factories = new Func<Form>[]
+                    {
+                        () => new FrmMonHoc(),
+                        () => new FrmLopSinhVien(),
+                        () => new FrmGiaoVien(),
+                        () => new FrmTaoTaiKhoan(),
+                        () => new FrmDoiMatKhau(),
+                        () => new FrmBackupRestore(),
+                        () => new FrmXemKetQua(),
+                        () => new FrmBangDiemMonHoc(),
+                        () => new FrmBoDe(),
+                        () => new FrmDangKyThi()
+                    };
+
+                    foreach (Func<Form> makeForm in factories)
+                    {
+                        Form child = makeForm();
+                        string fn = child.GetType().Name;
+                        fMain.OpenChildForm(child);
+                        fMain.PerformLayout();
+                        child.PerformLayout();
+                        Application.DoEvents();
+                        AuditControlRecursive(child, fn, resName, issues, report);
+                    }
+                    fMain.Close();
+                }
+            }
+
+            if (tkBll.DangNhap("SV001", "123456", out tk, out msg))
+            {
+                using (FrmMain fMainSv = new FrmMain())
+                {
+                    fMainSv.ShowInTaskbar = false;
+                    fMainSv.Opacity = 0;
+                    fMainSv.Show();
+                    fMainSv.WindowState = FormWindowState.Normal;
+                    fMainSv.MinimumSize = new Size(1000, 600);
+                    fMainSv.Size = new Size(1280, 720);
+                    fMainSv.PerformLayout();
+                    Application.DoEvents();
+                    AuditControlRecursive(fMainSv, "FrmMain+HomeSV", "1280x720", issues, report);
+
+                    Form[] svForms = new Form[] { new FrmThi(), new FrmXemKetQua() };
+                    foreach (Form child in svForms)
+                    {
+                        string fn = child.GetType().Name + "_SV";
+                        fMainSv.OpenChildForm(child);
+                        fMainSv.PerformLayout();
+                        child.PerformLayout();
+                        Application.DoEvents();
+                        AuditControlRecursive(child, fn, "1280x720", issues, report);
+                    }
+                    fMainSv.Close();
+                }
+            }
+
+            report.AppendLine("=== ISSUES (" + issues.Count + ") ===");
+            foreach (string issue in issues)
+            {
+                report.AppendLine(issue);
+            }
+            File.WriteAllText(reportPath, report.ToString(), Encoding.UTF8);
+            return issues.Count == 0;
+        }
+
+        private static void AuditControlRecursive(Control parent, string formName, string resName, List<string> issues, StringBuilder report)
+        {
+            if (!parent.Visible || parent is DataGridView || parent is NumericUpDown) return;
+
+            ScrollableControl sc = parent as ScrollableControl;
+            bool scrollable = (sc != null && sc.AutoScroll);
+            int pw = parent.ClientSize.Width;
+            int ph = parent.ClientSize.Height;
+
+            List<Control> visibleChildren = new List<Control>();
+            foreach (Control c in parent.Controls)
+            {
+                if (!c.Visible) continue;
+                visibleChildren.Add(c);
+
+                if (c is Button && resName == "1280x720")
+                {
+                    report.AppendLine(string.Format("[OK-BTN] {0} | '{1}' Bounds=({2},{3},W={4},H={5},R={6}) in {7}({8}x{9})",
+                        formName, c.Text.Trim(), c.Left, c.Top, c.Width, c.Height, c.Right, parent.GetType().Name, pw, ph));
+                }
+
+                if (!scrollable && pw > 0 && ph > 0)
+                {
+                    if (c.Left < -2 || c.Top < -2 || c.Right > pw + 3 || c.Bottom > ph + 3)
+                    {
+                        issues.Add(string.Format("[CLIP] {0} | {1} | {2} '{3}' Bounds=({4},{5},R={6},B={7}) > Parent {8}({9}x{10})",
+                            resName, formName, c.GetType().Name, c.Text.Replace("\n", " "), c.Left, c.Top, c.Right, c.Bottom, parent.GetType().Name, pw, ph));
+                    }
+                }
+
+                Button btn = c as Button;
+                if (btn != null && !string.IsNullOrWhiteSpace(btn.Text))
+                {
+                    Size textSz = TextRenderer.MeasureText(btn.Text.Trim(), btn.Font);
+                    if (textSz.Width > btn.ClientSize.Width + 4)
+                    {
+                        issues.Add(string.Format("[BTN-TEXT] {0} | {1} | Button '{2}' TextW={3} > BtnW={4}",
+                            resName, formName, btn.Text.Trim(), textSz.Width, btn.ClientSize.Width));
+                    }
+                }
+
+                AuditControlRecursive(c, formName, resName, issues, report);
+            }
+
+            for (int i = 0; i < visibleChildren.Count; i++)
+            {
+                for (int j = i + 1; j < visibleChildren.Count; j++)
+                {
+                    Rectangle inter = Rectangle.Intersect(visibleChildren[i].Bounds, visibleChildren[j].Bounds);
+                    if (inter.Width > 2 && inter.Height > 2)
+                    {
+                        issues.Add(string.Format("[OVERLAP] {0} | {1} | {2} '{3}' {4} overlaps {5} '{6}' {7}",
+                            resName, formName,
+                            visibleChildren[i].GetType().Name, visibleChildren[i].Text.Replace("\n", " "), visibleChildren[i].Bounds,
+                            visibleChildren[j].GetType().Name, visibleChildren[j].Text.Replace("\n", " "), visibleChildren[j].Bounds));
+                    }
+                }
+            }
         }
 
         private static void LogResult(string testName, bool passed, string detail)

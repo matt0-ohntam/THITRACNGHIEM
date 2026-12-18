@@ -56,36 +56,54 @@ namespace TRAC_NGHIEM.Forms
 
         private void InitializeComponent()
         {
+            this.Size = new Size(1000, 620);
             this.BackColor = Color.FromArgb(241, 245, 249);
             this.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
             this.Padding = new Padding(4);
 
-            // 1. Thanh chọn bài thi & nút In phiếu kết quả
+            // 1. Thanh chọn bài thi & nút In phiếu kết quả (TableLayoutPanel co giãn, hiển thị đủ 100% nút)
             pnlFilter = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 68,
+                Height = 60,
                 BackColor = Color.White,
-                Padding = new Padding(16, 10, 16, 10)
+                Padding = new Padding(14, 10, 14, 10)
             };
+
+            TableLayoutPanel tblFilter = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 5,
+                RowCount = 1
+            };
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblFilter.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             bool isSV = SessionManager.IsSinhVien();
             lblChonPhieu = new Label
             {
                 Text = isSV
                     ? "Bài thi đã hoàn thành của bạn:"
-                    : "Chọn Bài thi (Sinh viên / Môn / Lần thi):",
+                    : "Chọn Bài thi (SV / Môn / Lần):",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59),
-                Location = new Point(16, 22),
-                AutoSize = true
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 0, 10, 0)
             };
 
             cboPhieuThi = new ComboBox
             {
-                Location = new Point(285, 18),
-                Size = new Size(375, 30),
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Margin = new Padding(0, 4, 10, 4),
                 DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownWidth = 460,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
             };
             cboPhieuThi.SelectedIndexChanged += (s, e) => HienThiPhieuDangChon();
@@ -93,8 +111,10 @@ namespace TRAC_NGHIEM.Forms
             btnTaiKetQua = new Button
             {
                 Text = "Làm mới",
-                Location = new Point(670, 16),
-                Size = new Size(95, 34),
+                UseMnemonic = false,
+                Size = new Size(90, 34),
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 2, 6, 2),
                 BackColor = Color.FromArgb(100, 116, 139),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -107,8 +127,10 @@ namespace TRAC_NGHIEM.Forms
             btnInPhieu = new Button
             {
                 Text = "Xem trước & In Kết quả",
-                Location = new Point(773, 16),
-                Size = new Size(175, 34),
+                UseMnemonic = false,
+                Size = new Size(174, 34),
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 2, 6, 2),
                 BackColor = Color.FromArgb(185, 28, 28),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -121,8 +143,10 @@ namespace TRAC_NGHIEM.Forms
             btnXuatHtml = new Button
             {
                 Text = "Xuất HTML",
-                Location = new Point(956, 16),
-                Size = new Size(95, 34),
+                UseMnemonic = false,
+                Size = new Size(96, 34),
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 2, 0, 2),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -132,57 +156,83 @@ namespace TRAC_NGHIEM.Forms
             btnXuatHtml.FlatAppearance.BorderSize = 0;
             btnXuatHtml.Click += BtnXuatHtml_Click;
 
-            pnlFilter.Controls.AddRange(new Control[]
-            {
-                lblChonPhieu, cboPhieuThi, btnTaiKetQua, btnInPhieu, btnXuatHtml
-            });
+            tblFilter.Controls.Add(lblChonPhieu, 0, 0);
+            tblFilter.Controls.Add(cboPhieuThi, 1, 0);
+            tblFilter.Controls.Add(btnTaiKetQua, 2, 0);
+            tblFilter.Controls.Add(btnInPhieu, 3, 0);
+            tblFilter.Controls.Add(btnXuatHtml, 4, 0);
+            pnlFilter.Controls.Add(tblFilter);
 
             // 2. Khung Thông tin Phiếu kết quả (Theo đúng mẫu trong đề De2-ThiTN.doc)
             pnlReportHeader = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 142,
+                Height = 136,
                 BackColor = Color.White,
-                Padding = new Padding(20, 10, 20, 10)
+                Padding = new Padding(18, 8, 18, 8)
             };
 
             lblReportTitle = new Label
             {
                 Text = "PHIẾU KẾT QUẢ THI TRẮC NGHIỆM (CHI TIẾT CÁC CÂU ĐÃ THI)",
-                Font = new Font("Segoe UI", 12.5F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 12F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(185, 28, 28),
-                Location = new Point(20, 10),
-                AutoSize = true
+                Dock = DockStyle.Top,
+                Height = 28
             };
 
-            lblLopInfo = CreateInfoLabel("Lớp\t\t: ---", 20, 44, 460);
+            TableLayoutPanel tblHeaderInfo = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 3
+            };
+            tblHeaderInfo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54F));
+            tblHeaderInfo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28F));
+            tblHeaderInfo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18F));
+            tblHeaderInfo.RowStyles.Add(new RowStyle(SizeType.Percent, 34F));
+            tblHeaderInfo.RowStyles.Add(new RowStyle(SizeType.Percent, 33F));
+            tblHeaderInfo.RowStyles.Add(new RowStyle(SizeType.Percent, 33F));
+
+            lblLopInfo = CreateInfoLabel("Lớp: ---");
             lblDiemTongKet = new Label
             {
                 Text = "Điểm số: --- / 10",
-                Font = new Font("Segoe UI", 11.5F, FontStyle.Bold),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 11F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(22, 163, 74),
-                Location = new Point(520, 42),
-                Size = new Size(440, 26)
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
             };
 
-            lblHoTenInfo = CreateInfoLabel("Họ tên\t\t: ---", 20, 74, 460);
-            lblMaSoInfo = CreateInfoLabel("Mã số SV\t: ---", 520, 74, 380);
+            lblHoTenInfo = CreateInfoLabel("Họ tên: ---");
+            lblMaSoInfo = CreateInfoLabel("Mã số SV: ---");
 
-            lblMonThiInfo = CreateInfoLabel("Môn thi\t\t: ---", 20, 104, 460);
-            lblNgayThiInfo = CreateInfoLabel("Ngày thi\t: ---", 520, 104, 240);
-            lblLanThiInfo = CreateInfoLabel("Lần thi: ---", 770, 104, 180);
+            lblMonThiInfo = CreateInfoLabel("Môn thi: ---");
+            lblNgayThiInfo = CreateInfoLabel("Ngày thi: ---");
+            lblLanThiInfo = CreateInfoLabel("Lần thi: ---");
 
-            pnlReportHeader.Controls.AddRange(new Control[]
-            {
-                lblReportTitle, lblLopInfo, lblDiemTongKet,
-                lblHoTenInfo, lblMaSoInfo,
-                lblMonThiInfo, lblNgayThiInfo, lblLanThiInfo
-            });
+            tblHeaderInfo.Controls.Add(lblLopInfo, 0, 0);
+            tblHeaderInfo.Controls.Add(lblDiemTongKet, 1, 0);
+            tblHeaderInfo.SetColumnSpan(lblDiemTongKet, 2);
+
+            tblHeaderInfo.Controls.Add(lblHoTenInfo, 0, 1);
+            tblHeaderInfo.Controls.Add(lblMaSoInfo, 1, 1);
+            tblHeaderInfo.SetColumnSpan(lblMaSoInfo, 2);
+
+            tblHeaderInfo.Controls.Add(lblMonThiInfo, 0, 2);
+            tblHeaderInfo.Controls.Add(lblNgayThiInfo, 1, 2);
+            tblHeaderInfo.Controls.Add(lblLanThiInfo, 2, 2);
+
+            pnlReportHeader.Controls.Add(tblHeaderInfo);
+            pnlReportHeader.Controls.Add(lblReportTitle);
 
             // 3. Bảng chi tiết các câu hỏi đã thi
             grpChiTietCauHoi = new GroupBox
             {
-                Text = "Danh sách các câu hỏi đã thi & Đáp án đối chiếu (Bảng BODE + BANGDIEM.BAITHI)",
+                Text = "Danh sách các câu hỏi đã thi && Đáp án đối chiếu (Bảng BODE + BANGDIEM.BAITHI)",
                 Dock = DockStyle.Fill,
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
@@ -203,6 +253,8 @@ namespace TRAC_NGHIEM.Forms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
+                ColumnHeadersHeight = 36,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(15, 23, 42)
             };
@@ -220,13 +272,15 @@ namespace TRAC_NGHIEM.Forms
             this.Controls.Add(pnlFilter);
         }
 
-        private Label CreateInfoLabel(string text, int x, int y, int width)
+        private Label CreateInfoLabel(string text)
         {
             return new Label
             {
                 Text = text,
-                Location = new Point(x, y),
-                Size = new Size(width, 24),
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 41, 59)
             };
@@ -250,7 +304,7 @@ namespace TRAC_NGHIEM.Forms
                 _currentHeader = null;
                 _currentQuestions = null;
                 dgvChiTietCau.DataSource = null;
-                lblLopInfo.Text = "Lớp\t\t: (Chưa có dữ liệu bài thi)";
+                lblLopInfo.Text = "Lớp: (Chưa có dữ liệu bài thi)";
             }
         }
 
@@ -292,11 +346,11 @@ namespace TRAC_NGHIEM.Forms
                     }
                 }
 
-                lblLopInfo.Text = string.Format("Lớp\t\t: {0} ({1})", tenLop, maLop);
-                lblHoTenInfo.Text = string.Format("Họ tên\t\t: {0}", hoTen);
-                lblMaSoInfo.Text = string.Format("Mã số SV\t: {0}", maSV);
-                lblMonThiInfo.Text = string.Format("Môn thi\t\t: {0} ({1} - Trình độ {2})", tenMH, maMH, trinhDo);
-                lblNgayThiInfo.Text = string.Format("Ngày thi\t: {0:dd/MM/yyyy}", ngayThi);
+                lblLopInfo.Text = string.Format("Lớp: {0} ({1})", tenLop, maLop);
+                lblHoTenInfo.Text = string.Format("Họ tên: {0}", hoTen);
+                lblMaSoInfo.Text = string.Format("Mã số SV: {0}", maSV);
+                lblMonThiInfo.Text = string.Format("Môn thi: {0} ({1} - Trình độ {2})", tenMH, maMH, trinhDo);
+                lblNgayThiInfo.Text = string.Format("Ngày thi: {0:dd/MM/yyyy}", ngayThi);
                 lblLanThiInfo.Text = string.Format("Lần thi: {0}", lan);
                 lblDiemTongKet.Text = string.Format("Điểm đạt được: {0:0.0} / 10   (Số câu đúng: {1}/{2})", diem, soCauDung, tongSoCau);
 

@@ -80,6 +80,7 @@ namespace TRAC_NGHIEM.Forms
             lblBrandDesc = new Label
             {
                 Text = "Học viện Công nghệ Bưu chính Viễn thông\nXác thực bằng SQL Server Login & Role",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(254, 226, 226),
                 Location = new Point(25, 165),

@@ -68,6 +68,7 @@ namespace TRAC_NGHIEM.Forms
 
         private void InitializeComponent()
         {
+            this.Size = new Size(1000, 620);
             this.BackColor = Color.FromArgb(241, 245, 249);
             this.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
             this.Padding = new Padding(4);
@@ -100,35 +101,58 @@ namespace TRAC_NGHIEM.Forms
                 btnThem, btnHieuChinh, btnXoa, btnGhi, btnPhucHoi, btnLamMoi
             });
 
-            // 2. Khu vực Nhập liệu & Tìm kiếm
+            // 2. Khu vực Nhập liệu & Tìm kiếm (TableLayoutPanel 2 cột co giãn, không trôi nút)
             pnlSearchAndInput = new Panel
             {
                 Dock = DockStyle.Top,
                 Height = 148,
-                Padding = new Padding(0, 10, 0, 10)
+                Padding = new Padding(0, 8, 0, 8)
             };
+
+            TableLayoutPanel tblMid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            tblMid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56F));
+            tblMid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44F));
+            tblMid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             grpInput = new GroupBox
             {
                 Text = "Thông tin Môn học (Bảng MONHOC)",
-                Location = new Point(0, 8),
-                Size = new Size(560, 132),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 6, 0),
+                Padding = new Padding(12, 22, 12, 8),
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold)
             };
 
+            TableLayoutPanel tblInput = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 3
+            };
+            tblInput.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 215F));
+            tblInput.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblInput.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
+            tblInput.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            tblInput.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
             lblMaMH = new Label
             {
-                Text = "Mã môn học (MAMH - Tối đa 5 ký tự):",
-                Location = new Point(16, 30),
-                Size = new Size(255, 22),
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+                Text = "Mã MH (MAMH - Tối đa 5 ký tự):",
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Regular)
             };
 
             txtMaMH = new TextBox
             {
-                Location = new Point(16, 54),
-                Size = new Size(165, 28),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 12, 2),
                 MaxLength = 5,
                 CharacterCasing = CharacterCasing.Upper,
                 Font = new Font("Segoe UI", 10.5F, FontStyle.Bold)
@@ -137,15 +161,15 @@ namespace TRAC_NGHIEM.Forms
             lblTenMH = new Label
             {
                 Text = "Tên môn học (TENMH - Duy nhất):",
-                Location = new Point(200, 30),
-                Size = new Size(340, 22),
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Regular)
             };
 
             txtTenMH = new TextBox
             {
-                Location = new Point(200, 54),
-                Size = new Size(340, 28),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 0, 2),
                 MaxLength = 40,
                 Font = new Font("Segoe UI", 10.5F, FontStyle.Regular)
             };
@@ -153,39 +177,57 @@ namespace TRAC_NGHIEM.Forms
             lblModeStatus = new Label
             {
                 Text = "Chế độ: Xem dữ liệu",
-                Location = new Point(16, 94),
-                Size = new Size(524, 24),
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
                 Font = new Font("Segoe UI", 9F, FontStyle.Italic),
                 ForeColor = Color.FromArgb(37, 99, 235)
             };
 
-            grpInput.Controls.AddRange(new Control[]
-            {
-                lblMaMH, txtMaMH, lblTenMH, txtTenMH, lblModeStatus
-            });
+            tblInput.Controls.Add(lblMaMH, 0, 0);
+            tblInput.Controls.Add(lblTenMH, 1, 0);
+            tblInput.Controls.Add(txtMaMH, 0, 1);
+            tblInput.Controls.Add(txtTenMH, 1, 1);
+            tblInput.Controls.Add(lblModeStatus, 0, 2);
+            tblInput.SetColumnSpan(lblModeStatus, 2);
+            grpInput.Controls.Add(tblInput);
 
             grpSearch = new GroupBox
             {
-                Text = "Tìm kiếm & Trạng thái Phục hồi",
-                Location = new Point(574, 8),
-                Size = new Size(410, 132),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Text = "Tìm kiếm && Trạng thái Phục hồi",
+                Dock = DockStyle.Fill,
+                Margin = new Padding(6, 0, 0, 0),
+                Padding = new Padding(12, 22, 12, 8),
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold)
             };
 
+            TableLayoutPanel tblSearch = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 3
+            };
+            tblSearch.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tblSearch.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblSearch.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tblSearch.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
+            tblSearch.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            tblSearch.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
             lblTimKiem = new Label
             {
                 Text = "Nhập Mã MH hoặc Tên môn học cần tìm:",
-                Location = new Point(16, 30),
-                Size = new Size(360, 22),
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 9.25F, FontStyle.Regular)
             };
 
             txtTimKiem = new TextBox
             {
-                Location = new Point(16, 54),
-                Size = new Size(210, 28),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 3, 6, 3),
                 Font = new Font("Segoe UI", 10F, FontStyle.Regular)
             };
             txtTimKiem.KeyDown += (s, e) =>
@@ -200,8 +242,9 @@ namespace TRAC_NGHIEM.Forms
             btnTim = new Button
             {
                 Text = "Tìm",
-                Location = new Point(234, 52),
-                Size = new Size(78, 31),
+                UseMnemonic = false,
+                Size = new Size(76, 31),
+                Margin = new Padding(0, 1, 6, 1),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -214,8 +257,9 @@ namespace TRAC_NGHIEM.Forms
             btnHienTatCa = new Button
             {
                 Text = "Tất cả",
-                Location = new Point(318, 52),
+                UseMnemonic = false,
                 Size = new Size(78, 31),
+                Margin = new Padding(0, 1, 0, 1),
                 BackColor = Color.FromArgb(100, 116, 139),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -232,19 +276,26 @@ namespace TRAC_NGHIEM.Forms
             lblTrashHint = new Label
             {
                 Text = "Số thao tác/môn học có thể phục hồi: 0",
-                Location = new Point(16, 94),
-                Size = new Size(380, 24),
+                UseMnemonic = false,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(124, 58, 237)
             };
 
-            grpSearch.Controls.AddRange(new Control[]
-            {
-                lblTimKiem, txtTimKiem, btnTim, btnHienTatCa, lblTrashHint
-            });
+            tblSearch.Controls.Add(lblTimKiem, 0, 0);
+            tblSearch.SetColumnSpan(lblTimKiem, 3);
+            tblSearch.Controls.Add(txtTimKiem, 0, 1);
+            tblSearch.Controls.Add(btnTim, 1, 1);
+            tblSearch.Controls.Add(btnHienTatCa, 2, 1);
+            tblSearch.Controls.Add(lblTrashHint, 0, 2);
+            tblSearch.SetColumnSpan(lblTrashHint, 3);
+            grpSearch.Controls.Add(tblSearch);
 
-            pnlSearchAndInput.Controls.Add(grpInput);
-            pnlSearchAndInput.Controls.Add(grpSearch);
+            tblMid.Controls.Add(grpInput, 0, 0);
+            tblMid.Controls.Add(grpSearch, 1, 0);
+            pnlSearchAndInput.Controls.Add(tblMid);
 
             // 3. Bảng dữ liệu DataGridView
             grpGrid = new GroupBox
@@ -268,6 +319,8 @@ namespace TRAC_NGHIEM.Forms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 RowHeadersVisible = false,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
+                ColumnHeadersHeight = 35,
                 Font = new Font("Segoe UI", 10F, FontStyle.Regular)
             };
             dgvMonHoc.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
@@ -286,6 +339,7 @@ namespace TRAC_NGHIEM.Forms
             Button btn = new Button
             {
                 Text = text,
+                UseMnemonic = false,
                 Location = new Point(left, 8),
                 Size = new Size(120, 38),
                 BackColor = backColor,
